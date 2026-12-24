@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LogOut, Loader2, Menu, X, AlertCircle } from 'lucide-react'; 
+import { BrowserRouter, Link, matchRoutes, Navigate, useLocation, useNavigate, useRoutes } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 
 // Importar componentes
@@ -25,9 +26,49 @@ if (typeof window !== 'undefined') {
   window.Buffer = window.Buffer || Buffer;
 }
 
+const sections = [
+  { id: 'home', path: '/', element: <Home /> },
+  { id: 'sitios', path: '/sitios', element: <SitiosInteres /> },
+  { id: 'archivos', path: '/archivos', element: <Archivos /> },
+  { id: 'perfil', path: '/perfil', element: <Perfil /> },
+  { id: 'atendidos', path: '/atendidos', element: <Atendidos />, isPrivate: true },
+  { id: 'recepcion', path: '/recepcion', element: <Recepcion />, isPrivate: true },
+  { id: 'padron', path: '/padron', element: <Padron />, isPrivate: true },
+  { id: 'gestion', path: '/gestion', element: <Gestion />, isPrivate: true },
+  { id: 'estadisticas', path: '/estadisticas', element: <Estadisticas />, isPrivate: true },
+  { id: 'usuarios', path: '/usuarios', element: <Usuarios />, isPrivate: true },
+  { id: 'bitacora', path: '/bitacora', element: <Bitacora />, isPrivate: true },
+];
+
+const AccesoDenegado = () => (
+  <div className="flex flex-col items-center justify-center h-full text-slate-400 animate-in fade-in zoom-in duration-300">
+     <div className="bg-rose-50 p-6 rounded-full mb-4">
+         <AlertCircle size={48} className="text-rose-500" />
+     </div>
+     <h2 className="text-2xl font-black text-slate-800">Acceso Denegado</h2>
+     <p className="mt-2 font-medium">No tienes los permisos necesarios para ver esta sección.</p>
+     <Link to="/"
+         className="mt-6 px-6 py-2 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 transition-colors"
+     >
+         Volver al Inicio
+     </Link>
+  </div>
+);
+
 const AppContent = () => {
   const { user, loading, logout } = useAuth();
-  const [currentView, setCurrentView] = useState('home');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const currentView = matchRoutes(sections, location)?.[0].route.id;
+  const view = useRoutes([
+    ...sections.map(({ id, path, element, isPrivate }) => ({
+      path,
+      element: !isPrivate || user?.role === 'Desarrollador' || user?.permises?.includes(id)
+        ? element
+        : <AccesoDenegado />,
+    })),
+    { path: '*', element: <Navigate to="/" replace /> },
+  ]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // --- PANTALLA DE CARGA ---
@@ -43,63 +84,9 @@ const AppContent = () => {
   // --- LOGIN ---
   if (!user) return <Login />;
 
-  const handleNavigate = (view) => {
-    setCurrentView(view);
+  const handleNavigate = (sectionId) => {
+    navigate(sections.find(section => section.id === sectionId).path);
     setIsMobileMenuOpen(false);
-  };
-
-  // --- COMPONENTE DE ACCESO DENEGADO ---
-  const AccesoDenegado = () => (
-    <div className="flex flex-col items-center justify-center h-full text-slate-400 animate-in fade-in zoom-in duration-300">
-       <div className="bg-rose-50 p-6 rounded-full mb-4">
-           <AlertCircle size={48} className="text-rose-500" />
-       </div>
-       <h2 className="text-2xl font-black text-slate-800">Acceso Denegado</h2>
-       <p className="mt-2 font-medium">No tienes los permisos necesarios para ver esta sección.</p>
-       <button 
-           onClick={() => setCurrentView('atendidos')}
-           className="mt-6 px-6 py-2 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 transition-colors"
-       >
-           Volver al Inicio
-       </button>
-    </div>
-  );
-
-  // --- LÓGICA DE RENDERIZADO CON SEGURIDAD DINÁMICA ---
-  const renderView = () => {
-    // 1. Vistas que siempre están permitidas para cualquier usuario logueado
-    const publicViews = {
-      home: <Home />,
-      sitios: <SitiosInteres />,
-      archivos: <Archivos />,
-      perfil: <Perfil />
-    };
-
-    if (publicViews[currentView]) {
-      return publicViews[currentView];
-    }
-
-    // 2. Validación por Permisos Dinámicos (permises)
-    // El Desarrollador tiene "Superpoderes": accede a todo aunque no esté en el array
-    const isSuperAdmin = user?.role === 'Desarrollador';
-    const hasPermission = user?.permises?.includes(currentView);
-
-    if (isSuperAdmin || hasPermission) {
-      switch (currentView) {
-        case 'home':        return <Home />;
-        case 'atendidos':    return <Atendidos />;
-        case 'recepcion':    return <Recepcion />;
-        case 'padron':       return <Padron />;
-        case 'gestion':      return <Gestion />;
-        case 'estadisticas': return <Estadisticas />;
-        case 'usuarios':     return <Usuarios />;
-        case 'bitacora':     return <Bitacora />;
-        default:             return <Atendidos />;
-      }
-    }
-
-    // 3. Si no es Desarrollador ni tiene el permiso específico
-    return <AccesoDenegado />;
   };
 
   return (
@@ -107,7 +94,7 @@ const AppContent = () => {
       
       {/* 1. SIDEBAR (Escritorio) */}
       <div className="hidden lg:flex w-72 shrink-0 h-full">
-        <Sidebar currentView={currentView} onNavigate={setCurrentView} />
+        <Sidebar currentView={currentView} onNavigate={handleNavigate} />
       </div>
 
       {/* 2. SIDEBAR (Móvil) */}
@@ -147,7 +134,7 @@ const AppContent = () => {
 
         {/* Contenedor de Vistas */}
         <div className="flex-1 overflow-y-auto relative bg-slate-50/50">
-            {renderView()}
+            {view}
         </div>
       </main>
     </div>
@@ -188,7 +175,9 @@ function App() {
           },
         }}
       />
-      <AppContent />
+      <BrowserRouter>
+        <AppContent />
+      </BrowserRouter>
     </AuthProvider>
   );
 }
