@@ -18,24 +18,24 @@ oauth2Client.setCredentials({
 
 const drive = google.drive({ version: 'v3', auth: oauth2Client });
 
-/**
- * ESTABLECE PERMISOS PÚBLICOS
- * Permite que cualquier persona con el enlace pueda ver el documento.
- */
-const setFilePublic = async (fileId) => {
-  try {
-    await drive.permissions.create({
-      fileId: fileId,
-      requestBody: {
-        role: 'reader',
-        type: 'anyone',
-      },
+// Los archivos heredan el acceso de la carpeta de destino.
+async function assertFolderIsNotPublic(folderId) {
+  let pageToken;
+  do {
+    const { data } = await drive.permissions.list({
+      fileId: folderId,
+      supportsAllDrives: true,
+      fields: 'nextPageToken,permissions(type)',
+      pageToken,
     });
-  } catch (error) {
-    console.error('Error al establecer permisos públicos:', error);
-    throw error;
-  }
-};
+    if (data.permissions?.some(permission => permission.type === 'anyone')) {
+      throw Object.assign(new Error('La carpeta de Drive tiene acceso público. No se subió el archivo.'), {
+        code: 'PUBLIC_UPLOAD_FOLDER',
+      });
+    }
+    pageToken = data.nextPageToken;
+  } while (pageToken);
+}
 
 /**
  * BUSCAR CARPETA
@@ -66,10 +66,11 @@ const createFolder = async (folderName, parentId) => {
 
 /**
  * SUBIR ARCHIVO
- * Procesa el buffer, lo sube a Drive y lo hace público.
+ * Sube el PDF sin agregar permisos públicos.
  */
 const uploadFile = async (fileObject, folderId) => {
   try {
+    await assertFolderIsNotPublic(folderId);
     const bufferStream = new Readable();
     bufferStream.push(fileObject.buffer);
     bufferStream.push(null);
@@ -85,9 +86,6 @@ const uploadFile = async (fileObject, folderId) => {
       },
       fields: 'id, webViewLink',
     });
-
-    // IMPORTANTE: Hacerlo público para que el link de SACRE funcione para todos
-    await setFilePublic(response.data.id);
 
     return response.data;
   } catch (error) {

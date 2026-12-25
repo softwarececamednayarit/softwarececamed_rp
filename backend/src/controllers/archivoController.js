@@ -51,6 +51,9 @@ exports.subirArchivo = async (req, res) => {
     });
 
   } catch (error) {
+    if (error.code === 'PUBLIC_UPLOAD_FOLDER') {
+      return res.status(409).json({ error: error.message });
+    }
     console.error("Error en subirArchivo:", error);
     res.status(500).json({ error: error.message });
   }
