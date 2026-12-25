@@ -19,7 +19,10 @@ import { normalizeText } from '../utils/formatters';
 import { Users, MessageSquare, AlertCircle, Compass, RefreshCw, Briefcase, Zap, FileText, Scale } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
+const PAGE_SIZE = 25;
+
 const Atendidos = () => {
+  const [page, setPage] = useState(1);
   const [atendidos, setAtendidos] = useState([]);
   const [selectedItem, setSelectedItem] = useState(null);
   const [documentItem, setDocumentItem] = useState(null);
@@ -43,7 +46,12 @@ const Atendidos = () => {
     fechaFin: ''
   });
 
-  const resetFilters = () => setFilters({ 
+  const handleFilterChange = (nextFilters) => {
+    setFilters(nextFilters);
+    setPage(1);
+  };
+
+  const resetFilters = () => handleFilterChange({
     nombre: '', 
     tipo: '', 
     orden: 'desc', 
@@ -60,6 +68,7 @@ const Atendidos = () => {
       setLoading(true);
       const res = await AtendidosService.getAll();
       setAtendidos(res.data || []);
+      setPage(1);
     } catch (err) {
       console.error("Error al obtener datos:", err);
     } finally {
@@ -259,6 +268,10 @@ const Atendidos = () => {
 
   }, [atendidos, filters]);
 
+  const totalPages = Math.ceil(dataFiltrada.length / PAGE_SIZE);
+  const pageStart = (page - 1) * PAGE_SIZE;
+  const pageRows = dataFiltrada.slice(pageStart, pageStart + PAGE_SIZE);
+
   const stats = useMemo(() => {
     const countByKeyword = (keyword) => 
       atendidos.filter(a => normalizeText(a.tipo).includes(normalizeText(keyword))).length;
@@ -373,7 +386,7 @@ const Atendidos = () => {
               <div className="flex-1 max-w-4xl">
                   <SearchFilters 
                     filters={filters} 
-                    onFilterChange={setFilters} 
+                    onFilterChange={handleFilterChange}
                     onReset={resetFilters}
                   />
               </div>
@@ -385,12 +398,40 @@ const Atendidos = () => {
                 <span className="text-slate-500 font-bold text-lg">Sincronizando...</span>
               </div>
             ) : (
-              <DataTable 
-                data={dataFiltrada} 
-                onDetailClick={setSelectedItem} 
-                onDocumentClick={handleDocumentClick}
-                onOpenMenuQueja={setMenuQuejaItem}
-              />
+              <>
+                <DataTable
+                  data={pageRows}
+                  onDetailClick={setSelectedItem}
+                  onDocumentClick={handleDocumentClick}
+                  onOpenMenuQueja={setMenuQuejaItem}
+                />
+
+                {totalPages > 1 && (
+                  <nav aria-label="Paginación de Atendidos" className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">
+                    <p aria-live="polite" className="text-sm text-slate-600">
+                      Página {page} de {totalPages}. Registros {pageStart + 1}–{pageStart + pageRows.length} de {dataFiltrada.length}.
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPage(page - 1)}
+                        disabled={page === 1}
+                        className="rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-2 text-sm font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+                      >
+                        Anterior
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPage(page + 1)}
+                        disabled={page === totalPages}
+                        className="rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-2 text-sm font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+                      >
+                        Siguiente
+                      </button>
+                    </div>
+                  </nav>
+                )}
+              </>
             )}
           </div>
         </section>
