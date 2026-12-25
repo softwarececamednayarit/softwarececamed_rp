@@ -2,6 +2,7 @@
 // Comentarios breves en español; mantiene la lógica existente.
 const bcrypt = require('bcryptjs');
 const { setSession, clearSession } = require('../services/sessionService');
+const { isDeveloper } = require('../middleware/authMiddleware');
 const User = require('../models/userModel');
 const LoggerService = require('../services/loggerService');
 
@@ -108,11 +109,11 @@ exports.logout = (req, res) => {
 // Cambiar contraseña (usuario): valida actual y guarda nueva
 exports.changePassword = async (req, res) => {
   try {
-    const { email, currentPassword, newPassword } = req.body;
+    const { currentPassword, newPassword } = req.body;
 
-    if (!email || !currentPassword || !newPassword) return res.status(400).json({ message: 'Faltan datos.' });
+    if (!currentPassword || !newPassword) return res.status(400).json({ message: 'Faltan datos.' });
 
-    const user = await User.findByEmail(email);
+    const user = await User.findById(req.user.id);
     if (!user) return res.status(404).json({ message: 'Usuario no encontrado' });
 
     const isMatch = await bcrypt.compare(currentPassword, user.password);
@@ -215,4 +216,37 @@ exports.updateUser = async (req, res) => {
   } catch (error) {
     res.status(500).json({ message: 'Error al actualizar usuario' });
   }
+};
+exports.getUserDirectory = async (req, res) => {
+  try {
+    const users = await User.getAll();
+    res.json(users.map(({ id, nombre, email, role }) => ({ id, nombre, email, role })));
+  } catch {
+    res.status(500).json({ message: 'Error al obtener el directorio.' });
+  }
+};
+
+exports.authorizeUserChange = async (req, res, next) => {
+  const { role, permises } = req.body || {};
+  if (permises !== undefined && (!Array.isArray(permises) || permises.some(p => typeof p !== 'string'))) {
+    return res.status(400).json({ message: 'Permisos no validos.' });
+  }
+  if (isDeveloper(req.user)) return next();
+
+  const canManage = user => (
+    !isDeveloper(user) &&
+    (!user.permises || (Array.isArray(user.permises) && user.permises.every(p => req.user.permises.includes(p))))
+  );
+  const denied = () => res.status(403).json({ message: 'Acceso denegado.' });
+  if (!canManage({ role, permises }) || req.params.id === req.user.id) return denied();
+  if (req.params.id) {
+    try {
+      const target = await User.findById(req.params.id);
+      if (!target) return res.status(404).json({ message: 'Usuario no encontrado.' });
+      if (!canManage(target)) return denied();
+    } catch {
+      return res.status(500).json({ message: 'Error al verificar permisos.' });
+    }
+  }
+  return next();
 };

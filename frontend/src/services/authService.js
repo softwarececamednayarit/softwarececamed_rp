@@ -96,3 +96,4 @@ export const updateUserRequest = async (id, userData) => {
     throw new Error(error.response?.data?.message || 'Error al actualizar usuario');
   }
 };
+export const getUserDirectoryRequest = async () => (await api.get('/auth/directory')).data;

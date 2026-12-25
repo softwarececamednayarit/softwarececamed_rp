@@ -1,11 +1,11 @@
 // frontend/src/components/ShareModal.jsx
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { X, Check, Loader2, Search, UserPlus, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
-import { getAllUsersRequest } from '../services/authService';
+import { getUserDirectoryRequest } from '../services/authService';
 import archivosService from '../services/archivosService';
 import { useAuth } from '../context/AuthContext'; // - Importamos el hook de autenticación
 
@@ -36,7 +36,7 @@ const ShareModal = ({ isOpen, onClose, archivo }) => {
   const fetchUsers = async () => {
     try {
       setLoading(true);
-      const data = await getAllUsersRequest();
+      const data = await getUserDirectoryRequest();
       // Ya no filtramos al propietario, lo dejamos en la lista
       setUsers(data);
     } catch (error) {
@@ -89,7 +89,7 @@ const ShareModal = ({ isOpen, onClose, archivo }) => {
         toast.success("Permisos actualizados", { id: toastId });
         onClose();
       }
-    } catch (error) {
+    } catch {
       toast.error("No se pudieron guardar los cambios", { id: toastId });
     } finally {
       setSaving(false);
@@ -101,10 +101,10 @@ const ShareModal = ({ isOpen, onClose, archivo }) => {
   return (
     <AnimatePresence>
       <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           onClick={onClose} className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" />
 
-        <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
+        <Motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
           className="relative bg-white w-full max-w-md rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col max-h-[80vh] font-sans">
           
           <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
@@ -194,7 +194,7 @@ const ShareModal = ({ isOpen, onClose, archivo }) => {
               Guardar Cambios
             </button>
           </div>
-        </motion.div>
+        </Motion.div>
       </div>
     </AnimatePresence>
   );

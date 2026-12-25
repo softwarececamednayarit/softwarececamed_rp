@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, Fingerprint, Loader2, Layout, FileEdit, Ban, Save, Trash2, Copy, Users 
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { getStatusColor } from '../utils/formatters';
 import { AtendidosService } from '../services/atendidosService'; 
 import { ESTATUS_SIREMED_OPCIONES, ESPECIALIDADES_LISTA, MOTIVOS_CATALOGO } from '../utils/catalogs';
@@ -20,6 +21,7 @@ import { DetailRepresentanteTab } from './DetailRepresentanteTab';
 // - initialTab: 'general' | 'padron' | 'representante' (pestaña inicial)
 // Comportamiento: carga datos completos desde el servicio, permite editar padrón y administrar estado.
 export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
+  const { user } = useAuth();
   const itemId = item?.id;
 
   // --- ESTADOS ---
@@ -386,10 +388,10 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
         {/* --- FOOTER --- */}
         <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-between items-center shrink-0">
           <div className="flex items-center gap-3">
-             <button onClick={handleDelete} disabled={isDeleting || saving} className="flex items-center gap-2 px-4 py-3 bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 rounded-2xl font-bold text-xs transition-colors shadow-sm disabled:opacity-50">
+             {user?.role === 'Desarrollador' && <button onClick={handleDelete} disabled={isDeleting || saving} className="flex items-center gap-2 px-4 py-3 bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 rounded-2xl font-bold text-xs transition-colors shadow-sm disabled:opacity-50">
                 {isDeleting ? <Loader2 size={16} className="animate-spin"/> : <Trash2 size={16} />}
                 <span className="hidden sm:inline">{isDeleting ? 'Eliminando...' : 'Eliminar'}</span>
-             </button>
+             </button>}
              <button onClick={handleCopyForPlatform} className="flex items-center gap-2 px-4 py-3 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-2xl font-bold text-xs transition-colors border border-indigo-100 shadow-sm">
                 <Copy size={16} /> <span className="hidden sm:inline">Copiar</span>
              </button>

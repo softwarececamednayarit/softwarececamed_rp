@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { verifyToken } = require('../middleware/authMiddleware');
+const { verifyToken, requirePermission } = require('../middleware/authMiddleware');
 const authController = require('../controllers/authController');
 
 // Rutas públicas
@@ -15,10 +15,13 @@ router.get('/me', authController.me);
 router.post('/change-password', authController.changePassword);
 
 // Rutas de administración
-router.post('/register', authController.register);
-router.get('/users', authController.getAllUsers);
-router.patch('/users/:id/status', authController.toggleUserStatus);
-router.patch('/users/:id/reset-password', authController.adminResetPassword);
-router.put('/users/:id', authController.updateUser);
+router.get('/directory', authController.getUserDirectory);
+
+const manageUsers = requirePermission('usuarios');
+router.post('/register', manageUsers, authController.authorizeUserChange, authController.register);
+router.get('/users', manageUsers, authController.getAllUsers);
+router.patch('/users/:id/status', manageUsers, authController.authorizeUserChange,authController.toggleUserStatus);
+router.patch('/users/:id/reset-password', manageUsers, authController.authorizeUserChange,authController.adminResetPassword);
+router.put('/users/:id', manageUsers, authController.authorizeUserChange,authController.updateUser);
 
 module.exports = router;

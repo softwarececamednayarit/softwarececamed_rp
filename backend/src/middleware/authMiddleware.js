@@ -13,12 +13,14 @@ const verifyToken = (req, res, next) => {
   return next();
 };
 
-// Middleware para rutas que requieren rol `admin`.
-// Requiere que `verifyToken` ya haya corrido y dejado `req.user`.
-const isAdmin = (req, res, next) => {
-  if (req.user && req.user.role === 'admin') return next();
-  return res.status(403).json({ message: 'Acceso denegado. Se requieren permisos de Administrador.' });
+const isDeveloper = user => user?.role === 'Desarrollador';
+
+const requirePermission = (...permissions) => (req, res, next) => {
+  const { user } = req;
+  if (isDeveloper(user) || (Array.isArray(user?.permises) && permissions.some(p => user.permises.includes(p)))) {
+    return next();
+  }
+  return res.status(403).json({ message: 'Acceso denegado.' });
 };
 
-// Exportar ambos middlewares
-module.exports = { verifyToken, isAdmin };
+module.exports = { verifyToken, requirePermission, isDeveloper };
