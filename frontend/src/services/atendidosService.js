@@ -5,6 +5,8 @@ import api from './axiosConfig'; // <--- CAMBIO IMPORTANTE
 const ENDPOINT = '/atendidos'; 
 
 export const AtendidosService = {
+  getPage: async (params, signal) => (await api.get(ENDPOINT + '/listado', { params, signal })).data,
+  getCounters: async (anio, signal, recargar) => (await api.get(ENDPOINT + '/contadores', { params: { anio, recargar: recargar ? 1 : undefined }, signal })).data,
   // 1. Obtener lista ligera (Tabla principal)
   getAll: async (params = {}) => {
     try {
@@ -62,9 +64,9 @@ export const AtendidosService = {
   },
 
   // 6. OBTENER VISTA PREVIA DEL PADRÓN (Solo lectura)
-  getPadronReport: async (params = {}) => {
+  getPadronReport: async (params = {}, signal) => {
     try {
-      const response = await api.get(`${ENDPOINT}/padron/completo`, { params });
+      const response = await api.get(`${ENDPOINT}/padron/completo`, { params, signal });
       return response.data;
     } catch (error) {
       console.error("Error en getPadronReport:", error);

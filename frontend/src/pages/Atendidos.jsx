@@ -1,18 +1,25 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { AtendidosService } from '../services/atendidosService'; 
 import { StatCard } from '../components/StatCard';
 import { DataTable } from '../components/DataTable';
 import { SearchFilters } from '../components/SearchFilters';
 import { DetailModal } from '../components/DetailModal';
-import { normalizeText } from '../utils/formatters';
+import { toast } from 'react-hot-toast';
+import { YearFilter } from '../components/YearFilter';
+import { currentReceptionYear } from '../utils/formatters';
 import { Users, MessageSquare, AlertCircle, Compass, RefreshCw, Briefcase, Zap, FileText, Scale } from 'lucide-react';
 import { useDocumentosAtendidos } from '../hooks/useDocumentosAtendidos';
 
 const PAGE_SIZE = 25;
 
 const Atendidos = () => {
-  const [page, setPage] = useState(1);
-  const [atendidos, setAtendidos] = useState([]);
+  const [anio, setAnio] = useState(currentReceptionYear);
+  const [cursors, setCursors] = useState([null]);
+  const [refresh, setRefresh] = useState(0);
+  const [result, setResult] = useState({ data: [], count: 0, nextCursor: null });
+  const [stats, setStats] = useState({});
+  const page = cursors.length;
+  const cursor = cursors.at(-1);
   const [selectedItem, setSelectedItem] = useState(null);
   const [loading, setLoading] = useState(true);
   const { openGeneralDocument, openComplaintMenu, dialogs } = useDocumentosAtendidos();
@@ -27,7 +34,7 @@ const Atendidos = () => {
 
   const handleFilterChange = (nextFilters) => {
     setFilters(nextFilters);
-    setPage(1);
+    setCursors([null]);
   };
 
   const resetFilters = () => handleFilterChange({
@@ -39,95 +46,48 @@ const Atendidos = () => {
   });
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    const controller = new AbortController();
+    AtendidosService.getCounters(anio, controller.signal, refresh > 0)
+      .then(data => { if (!controller.signal.aborted) setStats(data); })
+      .catch(() => { if (!controller.signal.aborted) toast.error('No se pudieron cargar los contadores.'); });
+    return () => controller.abort();
+  }, [anio, refresh]);
 
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      const res = await AtendidosService.getAll();
-      setAtendidos(res.data || []);
-      setPage(1);
-    } catch (err) {
-      console.error("Error al obtener datos:", err);
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const data = await AtendidosService.getPage({ ...filters, anio, cursor }, controller.signal);
+        if (!controller.signal.aborted) setResult(data);
+      } catch {
+        if (!controller.signal.aborted) {
+          setResult({ data: [], count: 0, nextCursor: null });
+          toast.error('No se pudo cargar el listado. Usa Sincronizar para volver a intentar.');
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, filters.nombre ? 300 : 0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [anio, filters, cursor, refresh]);
+
+  const handleYearChange = (year) => {
+    setStats(previous => ({ total: previous.total, firstYear: previous.firstYear }));
+    setAnio(year);
+    setCursors([null]);
   };
 
-  const dataFiltrada = useMemo(() => {
-    let filtered = atendidos.filter(item => {
-      const busqueda = normalizeText(filters.nombre);
-      const textoCompleto = normalizeText(`${item.nombre} ${item.apellido_paterno} ${item.apellido_materno} ${item.institucion || ''} ${item.autoridad_responsable || ''}`);
-      const coincideTexto = textoCompleto.includes(busqueda);
-      
-      const filtroTipo = normalizeText(filters.tipo);
-      const itemTipo = normalizeText(item.tipo);
-      let coincideTipo = true;
-      
-      if (filters.tipo !== "") {
-          if (filtroTipo === "asesoria") {
-             coincideTipo = itemTipo.includes("asesoria");
-          } else {
-             coincideTipo = itemTipo === filtroTipo;
-          }
-      }
-
-      let coincideFecha = true;
-      if (item.fecha_recepcion) {
-          const fechaItem = new Date(item.fecha_recepcion); 
-          
-          if (filters.fechaInicio) {
-              const inicio = new Date(filters.fechaInicio);
-              inicio.setHours(0, 0, 0, 0); 
-              if (fechaItem < inicio) coincideFecha = false;
-          }
-          
-          if (filters.fechaFin && coincideFecha) {
-              const fin = new Date(filters.fechaFin);
-              fin.setHours(23, 59, 59, 999); 
-              if (fechaItem > fin) coincideFecha = false;
-          }
-      }
-
-      return coincideTexto && coincideTipo && coincideFecha;
-    });
-
-    return filtered.sort((a, b) => {
-        const fechaA = new Date(a.fecha_recepcion || 0).getTime();
-        const fechaB = new Date(b.fecha_recepcion || 0).getTime();
-        
-        if (filters.orden === 'asc') {
-            return fechaA - fechaB; 
-        } else {
-            return fechaB - fechaA; 
-        }
-    });
-
-  }, [atendidos, filters]);
-
-  const totalPages = Math.ceil(dataFiltrada.length / PAGE_SIZE);
+  const fetchData = () => {
+    setCursors([null]);
+    setRefresh(value => value + 1);
+  };
+  const { data: pageRows, count, nextCursor } = result;
+  const totalPages = Math.ceil(count / PAGE_SIZE);
   const pageStart = (page - 1) * PAGE_SIZE;
-  const pageRows = dataFiltrada.slice(pageStart, pageStart + PAGE_SIZE);
-
-  const stats = useMemo(() => {
-    const countByKeyword = (keyword) => 
-      atendidos.filter(a => normalizeText(a.tipo).includes(normalizeText(keyword))).length;
-
-    const totalAsesorias = countByKeyword('ASESORIA');
-    const asesoriaInmediata = countByKeyword('INMEDIATA');
-    
-    return {
-      total: atendidos.length,
-      quejas: countByKeyword('QUEJA'),
-      gestiones: countByKeyword('GESTION'),
-      dictamenes: countByKeyword('DICTAMEN'),
-      orientaciones: countByKeyword('ORIENTACION'),
-      totalAsesorias,
-      asesoriaInmediata,
-      asesoriaGeneral: totalAsesorias - asesoriaInmediata
-    };
-  }, [atendidos]);
 
   return (
     <div className="flex-1 overflow-y-auto bg-slate-50/50">
@@ -148,7 +108,7 @@ const Atendidos = () => {
               <div className="flex items-center gap-2 mt-1">
                 <span className={`flex h-2 w-2 rounded-full ${loading ? 'bg-amber-400 animate-pulse' : 'bg-emerald-500'}`}></span>
                 <p className="text-slate-500 font-medium text-sm">
-                  Mostrando <span className="text-slate-900 font-bold">{dataFiltrada.length}</span> resultados de su búsqueda.
+                  Mostrando <span className="text-slate-900 font-bold">{count}</span> resultados de su búsqueda.
                 </p>
               </div>
             </div>
@@ -173,6 +133,8 @@ const Atendidos = () => {
             </button>
           </div>
         </header>
+
+        <p className="text-sm font-semibold text-slate-600">Total del periodo: {stats.periodTotal ?? "—"}</p>
 
         {/* ESTADÍSTICAS - 5 TARJETAS EN UNA SOLA FILA */}
         <section className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-6">
@@ -222,6 +184,9 @@ const Atendidos = () => {
               </div>
               
               <div className="flex-1 max-w-4xl">
+                  <div className="mb-4">
+                    <YearFilter value={anio} onChange={handleYearChange} firstYear={stats.firstYear} />
+                  </div>
                   <SearchFilters 
                     filters={filters} 
                     onFilterChange={handleFilterChange}
@@ -244,15 +209,15 @@ const Atendidos = () => {
                   onOpenMenuQueja={openComplaintMenu}
                 />
 
-                {totalPages > 1 && (
+                {(page > 1 || nextCursor) && (
                   <nav aria-label="Paginación de Atendidos" className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">
                     <p aria-live="polite" className="text-sm text-slate-600">
-                      Página {page} de {totalPages}. Registros {pageStart + 1}–{pageStart + pageRows.length} de {dataFiltrada.length}.
+                      Página {page} de {totalPages}. Registros {pageStart + 1}–{pageStart + pageRows.length} de {count}.
                     </p>
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        onClick={() => setPage(page - 1)}
+                        onClick={() => setCursors(previous => previous.slice(0, -1))}
                         disabled={page === 1}
                         className="rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-2 text-sm font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
                       >
@@ -260,8 +225,8 @@ const Atendidos = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setPage(page + 1)}
-                        disabled={page === totalPages}
+                        onClick={() => setCursors(previous => [...previous, nextCursor])}
+                        disabled={!nextCursor}
                         className="rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-2 text-sm font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
                       >
                         Siguiente
@@ -276,7 +241,10 @@ const Atendidos = () => {
       </div>
 
       {selectedItem && (
-        <DetailModal item={selectedItem} onClose={() => setSelectedItem(null)} />
+        <DetailModal item={selectedItem} onClose={changed => {
+          setSelectedItem(null);
+          if (changed) fetchData();
+        }} />
       )}
       {dialogs}
     </div>

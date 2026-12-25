@@ -12,7 +12,7 @@ import { ESTADOS_CIVILES, TIPOS_BENEFICIARIO, PARENTESCOS, ACTIVIDADES_APOYO, TI
 // Props:
 // - onViewDetails: callback para abrir el detalle completo desde el padre
 // Comportamiento: soporta edición inline y guardado via `AtendidosService`.
-export const PadronTable = ({ onViewDetails }) => {
+export const PadronTable = ({ onViewDetails, anio }) => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState(null);
@@ -22,21 +22,14 @@ export const PadronTable = ({ onViewDetails }) => {
   const [isOtherMunicipio, setIsOtherMunicipio] = useState(false);
   
   // --- CARGA ---
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      const response = await AtendidosService.getPadronReport();
-      if (response && response.data) {
-        setData(response.data);
-      }
-    } catch (error) {
-      console.error("Error cargando tabla", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    AtendidosService.getPadronReport({ anio }, controller.signal)
+      .then(response => { if (!controller.signal.aborted) setData(response.data || []); })
+      .catch(() => { if (!controller.signal.aborted) toast.error('No se pudo cargar el Padrón.'); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [anio]);
 
   const startEditing = (row) => {
     setEditingId(row.id);

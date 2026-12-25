@@ -1,3 +1,5 @@
+import { YearFilter } from '../components/YearFilter';
+import { currentReceptionYear } from '../utils/formatters';
 import React, { useState } from 'react';
 import { PadronTable } from '../components/PadronTable'; 
 import { AtendidosService } from '../services/atendidosService'; 
@@ -7,6 +9,7 @@ import toast from 'react-hot-toast';
 import Swal from 'sweetalert2';
 
 export const Padron = () => {
+  const [anio, setAnio] = useState(currentReceptionYear);
   const [isSyncing, setIsSyncing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0); 
   const [selectedItem, setSelectedItem] = useState(null); // <--- 2. ESTADO DEL MODAL
@@ -63,9 +66,9 @@ export const Padron = () => {
   };
 
   // --- 3. CERRAR MODAL Y REFRESCAR ---
-  const handleCloseModal = () => {
+  const handleCloseModal = (changed) => {
     setSelectedItem(null);
-    setRefreshKey(prev => prev + 1); // Refresca por si hubo cambios en el modal
+    if (changed) setRefreshKey(prev => prev + 1);
   };
 
   return (
@@ -121,10 +124,13 @@ export const Padron = () => {
           </div>
         </header>
 
+        <YearFilter value={anio} onChange={setAnio} />
+
         <div className="h-[calc(100vh-18rem)] w-full relative z-0">
           {/* 4. PASAR EL HANDLER A LA TABLA */}
           <PadronTable 
-             key={refreshKey} 
+             key={anio + ":" + refreshKey}
+             anio={anio}
              onViewDetails={setSelectedItem} 
           />
         </div>

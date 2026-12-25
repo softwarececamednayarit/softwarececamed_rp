@@ -1,3 +1,5 @@
+import { YearFilter } from '../components/YearFilter';
+import { currentReceptionYear } from '../utils/formatters';
 import React, { useEffect, useState, useMemo } from 'react';
 import { AtendidosService } from '../services/atendidosService'; 
 import { 
@@ -18,6 +20,7 @@ const COLORS_DEMO = ['#f59e0b', '#fbbf24', '#fcd34d', '#fde68a', '#d97706'];
 const COLORS_INST = ['#059669', '#2563eb', '#db2777', '#d97706', '#64748b']; // IMSS, ISSSTE, SSN, PRIV, OTROS
 
 export const Estadisticas = () => {
+  const [anio, setAnio] = useState(currentReceptionYear);
   const [loading, setLoading] = useState(true);
   const [rawData, setRawData] = useState([]); 
   
@@ -26,21 +29,18 @@ export const Estadisticas = () => {
     end: ''
   });
 
-  // --- 1. CARGA INICIAL ---
   useEffect(() => {
-    const fetchAll = async () => {
-      try {
-        setLoading(true);
-        const response = await AtendidosService.getPadronReport();
-        setRawData(response.data || []);
-      } catch (error) {
-        console.error("Error cargando datos:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchAll();
-  }, []);
+    const controller = new AbortController();
+    setLoading(true);
+    setRawData([]);
+    AtendidosService.getPadronReport({
+      anio, fechaInicio: dateRange.start, fechaFin: dateRange.end,
+    }, controller.signal)
+      .then(response => { if (!controller.signal.aborted) setRawData(response.data || []); })
+      .catch(() => { if (!controller.signal.aborted) toast.error('No se pudieron cargar las estadísticas.'); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [anio, dateRange.start, dateRange.end]);
 
   // --- 2. PROCESAMIENTO MATEMÁTICO ---
   const metrics = useMemo(() => {
@@ -230,8 +230,8 @@ export const Estadisticas = () => {
       return;
     }
 
-    const fechaInicio = dateRange.start || new Date().toISOString(); 
-    const fechaFin = dateRange.end || new Date().toISOString();
+    const fechaInicio = dateRange.start || (anio === 'all' ? new Date().toISOString() : anio + '-01-01');
+    const fechaFin = dateRange.end || (anio === 'all' ? new Date().toISOString() : anio + '-12-31');
 
     generarPDFMensual(dataToExport, fechaInicio, fechaFin);
   };
@@ -254,6 +254,7 @@ export const Estadisticas = () => {
           <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-indigo-50 to-transparent rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 opacity-50 pointer-events-none" />
 
           <div className="space-y-2 relative z-10">
+            <YearFilter value={anio} onChange={year => { setAnio(year); setDateRange({ start: '', end: '' }); }} />
             <div className="flex items-center gap-3">
               <div className="p-2.5 bg-slate-900 rounded-xl text-white shadow-lg shadow-slate-900/20">
                 <Activity size={24} /> 

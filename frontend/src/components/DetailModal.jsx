@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, Fingerprint, Loader2, Layout, FileEdit, Ban, Save, Trash2, Copy, Users 
 } from 'lucide-react';
@@ -20,13 +20,15 @@ import { DetailRepresentanteTab } from './DetailRepresentanteTab';
 // - initialTab: 'general' | 'padron' | 'representante' (pestaña inicial)
 // Comportamiento: carga datos completos desde el servicio, permite editar padrón y administrar estado.
 export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
-  if (!item) return null;
+  const itemId = item?.id;
 
   // --- ESTADOS ---
   const [activeTab, setActiveTab] = useState(initialTab); 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isEditingPadron, setIsEditingPadron] = useState(false);
+  const changed = useRef(false);
+  const closeModal = () => onClose(changed.current);
   const [fullData, setFullData] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
   
@@ -56,11 +58,12 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
   // y normaliza valores para el formulario de padrón (`padronForm`).
   // Se usa `isMounted` para evitar actualizaciones después del unmount.
   useEffect(() => {
+    if (!itemId) return;
     let isMounted = true;
     const fetchFullData = async () => {
       try {
         setLoading(true);
-        const response = await AtendidosService.getCompleto(item.id);
+        const response = await AtendidosService.getCompleto(itemId);
         
         if (isMounted && response.ok) {
           const data = response.data;
@@ -128,7 +131,9 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
     };
     fetchFullData();
     return () => { isMounted = false; };
-  }, [item.id]);
+  }, [itemId]);
+
+  if (!item) return null;
 
   // --- HANDLERS ---
   const handleInputChange = (e) => {
@@ -154,6 +159,7 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
     try {
       setUpdatingStatus(true);
       await AtendidosService.updateEstatusSiremed(item.id, newStatus);
+      changed.current = true;
       setStatusSiremed(newStatus);
       setFullData(prev => ({ ...prev, estatus_siremed: newStatus }));
     } catch (error) {
@@ -190,6 +196,7 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
     try {
       setSaving(true);
       await AtendidosService.updatePadron(item.id, padronForm);
+      changed.current = true;
       toast.success("Información actualizada correctamente.");
       setFullData(prev => ({ ...prev, ...padronForm }));
       setIsEditingPadron(false); 
@@ -230,7 +237,8 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
       await AtendidosService.deleteAtendido(item.id);
       
       toast.success("Expediente eliminado correctamente.");
-      onClose(); 
+      changed.current = true;
+      closeModal();
     } catch (error) {
       console.error("Error eliminando:", error);
       toast.error("Error al eliminar el expediente.");
@@ -245,7 +253,7 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
       const basicData = await AtendidosService.getById(item.id);
       await navigator.clipboard.writeText(JSON.stringify(basicData.data || basicData));
       toast("📋 Datos básicos copiados.");
-    } catch (err) {
+    } catch {
       toast.error("❌ Error al copiar datos.");
     } finally {
       document.body.style.cursor = 'default';
@@ -257,7 +265,7 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-md transition-opacity" onClick={onClose} />
+      <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-md transition-opacity" onClick={closeModal} />
 
       <div className="relative bg-white w-full max-w-4xl rounded-[2.5rem] shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300 flex flex-col max-h-[90vh]">
         
@@ -308,7 +316,7 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
                         </div>
                     </div>
                 </div>
-                <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={24} /></button>
+                <button onClick={closeModal} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={24} /></button>
              </div>
           </div>
 
@@ -367,7 +375,10 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
              <DetailRepresentanteTab 
                 expedienteId={item.id} 
                 initialData={representanteData}
-                onSaveSuccess={(newData) => setRepresentanteData(newData)}
+                onSaveSuccess={(newData) => {
+                  changed.current = true;
+                  setRepresentanteData(newData);
+                }}
              />
           )}
         </div>
@@ -394,7 +405,7 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
                     </button>
                 </>
             ) : (
-                <button onClick={onClose} className="px-6 py-3 bg-slate-900 text-white rounded-2xl font-bold text-sm hover:bg-slate-800 transition-all active:scale-95 shadow-xl shadow-slate-200">
+                <button onClick={closeModal} className="px-6 py-3 bg-slate-900 text-white rounded-2xl font-bold text-sm hover:bg-slate-800 transition-all active:scale-95 shadow-xl shadow-slate-200">
                     Cerrar
                 </button>
             )}

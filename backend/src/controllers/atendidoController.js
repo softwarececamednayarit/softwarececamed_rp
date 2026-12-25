@@ -3,6 +3,7 @@
  * Breve: listar, ver detalle, actualizar detalle, exportar reportes,
  * migración y eliminación. Respuestas JSON con `ok`/`data` o `message`.
  */
+const atendidoListService = require('../services/atendidoListService');
 const Atendido = require('../models/atendidoModel');
 const atendidoExportService = require('../services/atendidoExportService');
 const atendidoMigrationService = require('../services/atendidoMigrationService');
@@ -89,7 +90,9 @@ const updateExpedienteDetalle = async (req, res) => {
 const getAllExpedientes = async (req, res) => {
   try {
     // 👇 REFACTOR: Reutilizamos la lógica unificada del modelo
-    const fullDataList = await Atendido.getFullList(req.query);
+    const fullDataList = req.query.anio
+      ? await atendidoListService.getScopedFullList(req.query)
+      : await Atendido.getFullList(req.query);
     
     res.status(200).json({ ok: true, count: fullDataList.length, data: fullDataList });
   } catch (error) {
@@ -405,7 +408,25 @@ const updateDatosDocs = async (req, res) => {
 };
 
 
+const getAtendidosPage = async (req, res) => {
+  try {
+    res.json({ ok: true, ...await atendidoListService.listPage(req.query) });
+  } catch (error) {
+    res.status(error.status || 500).json({ ok: false, message: error.message });
+  }
+};
+
+const getAtendidosSummary = async (req, res) => {
+  try {
+    res.json({ ok: true, ...await atendidoListService.getSummary(req.query) });
+  } catch (error) {
+    res.status(error.status || 500).json({ ok: false, message: error.message });
+  }
+};
+
 module.exports = {
+  getAtendidosPage,
+  getAtendidosSummary,
   getAtendidos,
   getAtendidoById,
   getExpedienteCompleto,

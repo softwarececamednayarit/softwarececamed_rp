@@ -27,6 +27,8 @@ router.post('/migracion', atendidoController.migrarExpedientes);
 
 // Lista básica (paginación/filtrado via query)
 router.get('/', atendidoController.getAtendidos);
+router.get('/listado', atendidoController.getAtendidosPage);
+router.get('/contadores', atendidoController.getAtendidosSummary);
 
 // RUTAS DINÁMICAS (con :id) — colocar al final
 // Obtener expediente completo (base + detalle)

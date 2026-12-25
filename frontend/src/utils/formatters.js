@@ -21,7 +21,7 @@ export const formatDate = (dateString) => {
       year: 'numeric',
       timeZone: 'UTC' // <--- ESTO EVITA QUE CAMBIE EL DÍA
     }).format(date);
-  } catch (e) {
+  } catch {
     return dateString;
   }
 };
@@ -46,3 +46,7 @@ export const getStatusColor = (tipo) => {
   if (t.includes('orientacion')) return 'bg-amber-100 text-amber-700 border-amber-200';
   return 'bg-slate-100 text-slate-700 border-slate-200';
 };
+export const currentReceptionYear = () => new Intl.DateTimeFormat('en', {
+  year: 'numeric',
+  timeZone: 'America/Mazatlan',
+}).format(new Date());

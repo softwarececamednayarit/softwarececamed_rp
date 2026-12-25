@@ -60,9 +60,9 @@ export const Gestion = () => {
   };
 
   // --- 3. CERRAR MODAL Y REFRESCAR ---
-  const handleCloseModal = () => {
+  const handleCloseModal = (changed) => {
     setSelectedItem(null);
-    setRefreshKey(prev => prev + 1); // Refresca la tabla por si se edita algo en el modal
+    if (changed) setRefreshKey(prev => prev + 1);
   };
 
   return (
