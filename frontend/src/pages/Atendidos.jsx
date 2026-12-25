@@ -2,22 +2,11 @@ import { useEffect, useState, useMemo } from 'react';
 import { AtendidosService } from '../services/atendidosService'; 
 import { StatCard } from '../components/StatCard';
 import { DataTable } from '../components/DataTable';
-import DocumentosModal from '../components/DocumentosModal';
-import MenuQuejasModal from '../components/MenuQuejasModal';
 import { SearchFilters } from '../components/SearchFilters';
 import { DetailModal } from '../components/DetailModal';
-import DocumentosQuejaModal from '../components/DocumentosQuejaModal';
-import DocumentosAudienciaModal from '../components/DocumentosAudienciaModal';
-import DocumentoRecepcionContestacionModal from '../components/DocumentoRecepcionContestacionModal';
-import DocumentoNoSujecionModal from '../components/DocumentoNoSujecionModal';
-import DocumentoDeclaracionVoluntadModal from '../components/DocumentoDeclaracionVoluntadModal';
-import DocumentoAudienciaConciliacionModal from '../components/DocumentoAudienciaConciliacionModal';
-import DocumentoAcuerdoSenalamientoModal from '../components/DocumentoAcuerdoSenalamientoModal';
-import DocumentoAudienciaNoConciliadaModal from '../components/DocumentoAudienciaNoConciliadaModal';
-import DocumentoDiferimientoAudienciaModal from '../components/DocumentoDiferimientoAudienciaModal';
 import { normalizeText } from '../utils/formatters';
 import { Users, MessageSquare, AlertCircle, Compass, RefreshCw, Briefcase, Zap, FileText, Scale } from 'lucide-react';
-import { toast } from 'react-hot-toast';
+import { useDocumentosAtendidos } from '../hooks/useDocumentosAtendidos';
 
 const PAGE_SIZE = 25;
 
@@ -25,18 +14,8 @@ const Atendidos = () => {
   const [page, setPage] = useState(1);
   const [atendidos, setAtendidos] = useState([]);
   const [selectedItem, setSelectedItem] = useState(null);
-  const [documentItem, setDocumentItem] = useState(null);
-  const [documentQuejaItem, setDocumentQuejaItem] = useState(null);
-  const [documentAudienciaItem, setDocumentAudienciaItem] = useState(null);
-  const [documentRecepcionContestacionItem, setDocumentRecepcionContestacionItem] = useState(null);
-  const [documentNoSujecionItem, setDocumentNoSujecionItem] = useState(null);
-  const [documentDeclaracionVoluntadItem, setDocumentDeclaracionVoluntadItem] = useState(null);
-  const [documentAudienciaConciliacionItem, setDocumentAudienciaConciliacionItem] = useState(null);
-  const [documentAcuerdoSenalamientoItem, setDocumentAcuerdoSenalamientoItem] = useState(null);
-  const [documentAudienciaNoConciliadaItem, setDocumentAudienciaNoConciliadaItem] = useState(null);
-  const [documentDiferimientoAudienciaItem, setDocumentDiferimientoAudienciaItem] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [menuQuejaItem, setMenuQuejaItem] = useState(null);
+  const { openGeneralDocument, openComplaintMenu, dialogs } = useDocumentosAtendidos();
   
   const [filters, setFilters] = useState({ 
     nombre: '', 
@@ -73,147 +52,6 @@ const Atendidos = () => {
       console.error("Error al obtener datos:", err);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleDocumentClick = async (item) => {
-    const toastId = toast.loading("Cargando expediente completo...");
-    
-    try {
-      // 1. Obtenemos los datos y los guardamos en 'dataCompleta'
-      const dataCompleta = await AtendidosService.getCompleto(item.id);
-      
-      // 2. Extraemos los datos correctamente:
-      // Si dataCompleta tiene una propiedad .data (como en Axios), usamos eso.
-      // Si no, usamos el objeto tal cual.
-      const finalData = dataCompleta.data || dataCompleta;
-      
-      // 3. Ahora sí, seteamos el estado con los datos limpios
-      setDocumentItem(finalData);
-      
-      toast.dismiss(toastId);
-    } catch (err) {
-      console.error("Error al cargar datos completos:", err);
-      toast.error("No se pudo cargar la información del expediente", { id: toastId });
-    }
-  };
-
-  const handleDocumentQuejaClick = async (item) => {
-    const toastId = toast.loading("Cargando expediente para Queja...");
-    
-    try {
-      const dataCompleta = await AtendidosService.getCompleto(item.id);
-      const finalData = dataCompleta.data || dataCompleta;
-      
-      setDocumentQuejaItem(finalData); // Seteamos el estado del nuevo modal
-      toast.dismiss(toastId);
-    } catch (err) {
-      console.error("Error al cargar datos completos:", err);
-      toast.error("No se pudo cargar la información del expediente", { id: toastId });
-    }
-  };
-
-  const handleDocumentAudienciaClick = async (item) => {
-    const toastId = toast.loading("Cargando expediente para Audiencia...");
-    try {
-      const dataCompleta = await AtendidosService.getCompleto(item.id);
-      const finalData = dataCompleta.data || dataCompleta;
-      setDocumentAudienciaItem(finalData);
-      toast.dismiss(toastId);
-    } catch (err) {
-      console.error("Error al cargar datos completos:", err);
-      toast.error("No se pudo cargar la información del expediente", { id: toastId });
-    }
-  };
-
-  const handleDocumentRecepcionClick = async (item) => {
-    const toastId = toast.loading("Cargando expediente para Auto de Recepción...");
-    try {
-      const dataCompleta = await AtendidosService.getCompleto(item.id);
-      const finalData = dataCompleta.data || dataCompleta;
-      setDocumentRecepcionContestacionItem(finalData);
-      toast.dismiss(toastId);
-    } catch (err) {
-      console.error("Error al cargar datos completos:", err);
-      toast.error("No se pudo cargar la información del expediente", { id: toastId });
-    }
-  };
-
-  const handleDocumentNoSujecionClick = async (item) => {
-    const toastId = toast.loading("Cargando expediente para No Sujeción...");
-    try {
-      const dataCompleta = await AtendidosService.getCompleto(item.id);
-      const finalData = dataCompleta.data || dataCompleta;
-      setDocumentNoSujecionItem(finalData);
-      toast.dismiss(toastId);
-    } catch (err) {
-      console.error("Error al cargar datos:", err);
-      toast.error("No se pudo cargar la información", { id: toastId });
-    }
-  };
-
-  const handleDocumentDeclaracionVoluntadClick = async (item) => {
-    const toastId = toast.loading("Cargando expediente para Declaración de Voluntad...");
-    try {
-      const dataCompleta = await AtendidosService.getCompleto(item.id);
-      const finalData = dataCompleta.data || dataCompleta;
-      setDocumentDeclaracionVoluntadItem(finalData);
-      toast.dismiss(toastId);
-    } catch (err) {
-      console.error("Error al cargar datos:", err);
-      toast.error("No se pudo cargar la información", { id: toastId });
-    }
-  };
-
-  const handleDocumentAudienciaConciliacionClick = async (item) => {
-    const toastId = toast.loading("Cargando expediente para Audiencia Conciliación...");
-    try {
-      const dataCompleta = await AtendidosService.getCompleto(item.id);
-      const finalData = dataCompleta.data || dataCompleta;
-      setDocumentAudienciaConciliacionItem(finalData);
-      toast.dismiss(toastId);
-    } catch (err) {
-      console.error("Error al cargar datos:", err);
-      toast.error("No se pudo cargar la información", { id: toastId });
-    }
-  };
-
-  const handleDocumentAcuerdoSenalamientoClick = async (item) => {
-    const toastId = toast.loading("Cargando expediente para Acuerdo y Señalamiento...");
-    try {
-      const dataCompleta = await AtendidosService.getCompleto(item.id);
-      const finalData = dataCompleta.data || dataCompleta;
-      setDocumentAcuerdoSenalamientoItem(finalData);
-      toast.dismiss(toastId);
-    } catch (err) {
-      console.error("Error al cargar datos:", err);
-      toast.error("No se pudo cargar la información", { id: toastId });
-    }
-  };
-
-  const handleDocumentAudienciaNoConciliadaClick = async (item) => {
-    const toastId = toast.loading("Cargando expediente para Audiencia No Conciliada...");
-    try {
-      const dataCompleta = await AtendidosService.getCompleto(item.id);
-      const finalData = dataCompleta.data || dataCompleta;
-      setDocumentAudienciaNoConciliadaItem(finalData);
-      toast.dismiss(toastId);
-    } catch (err) {
-      console.error("Error al cargar datos:", err);
-      toast.error("No se pudo cargar la información", { id: toastId });
-    }
-  };
-
-  const handleDocumentDiferimientoAudienciaClick = async (item) => {
-    const toastId = toast.loading("Cargando expediente para Diferimiento de Audiencia...");
-    try {
-      const dataCompleta = await AtendidosService.getCompleto(item.id);
-      const finalData = dataCompleta.data || dataCompleta;
-      setDocumentDiferimientoAudienciaItem(finalData);
-      toast.dismiss(toastId);
-    } catch (err) {
-      console.error("Error al cargar datos:", err);
-      toast.error("No se pudo cargar la información", { id: toastId });
     }
   };
 
@@ -402,8 +240,8 @@ const Atendidos = () => {
                 <DataTable
                   data={pageRows}
                   onDetailClick={setSelectedItem}
-                  onDocumentClick={handleDocumentClick}
-                  onOpenMenuQueja={setMenuQuejaItem}
+                  onDocumentClick={openGeneralDocument}
+                  onOpenMenuQueja={openComplaintMenu}
                 />
 
                 {totalPages > 1 && (
@@ -440,100 +278,7 @@ const Atendidos = () => {
       {selectedItem && (
         <DetailModal item={selectedItem} onClose={() => setSelectedItem(null)} />
       )}
-      {documentItem && (
-        <DocumentosModal 
-          isOpen={!!documentItem} 
-          onClose={() => setDocumentItem(null)} 
-          item={documentItem} 
-        />
-      )}
-
-      <MenuQuejasModal
-        isOpen={!!menuQuejaItem}
-        onClose={() => setMenuQuejaItem(null)}
-        item={menuQuejaItem}
-        onOpenDocumentos={handleDocumentQuejaClick}
-        onOpenAudiencia={handleDocumentAudienciaClick}
-        onOpenRecepcion={handleDocumentRecepcionClick}
-        onOpenNoSujecion={handleDocumentNoSujecionClick}
-        onOpenDeclaracionVoluntad={handleDocumentDeclaracionVoluntadClick}
-        onOpenAudienciaConciliacion={handleDocumentAudienciaConciliacionClick}
-        onOpenAcuerdoSenalamiento={handleDocumentAcuerdoSenalamientoClick}
-        onOpenAudienciaNoConciliada={handleDocumentAudienciaNoConciliadaClick}
-        onOpenDiferimientoAudiencia={handleDocumentDiferimientoAudienciaClick}
-      />
-
-      {documentQuejaItem && (
-        <DocumentosQuejaModal 
-          isOpen={!!documentQuejaItem} 
-          onClose={() => setDocumentQuejaItem(null)} 
-          item={documentQuejaItem} 
-        />
-      )}
-
-      {documentAudienciaItem && (
-        <DocumentosAudienciaModal 
-          isOpen={!!documentAudienciaItem} 
-          onClose={() => setDocumentAudienciaItem(null)} 
-          item={documentAudienciaItem} 
-        />
-      )}
-
-      {documentRecepcionContestacionItem && (
-        <DocumentoRecepcionContestacionModal 
-          isOpen={!!documentRecepcionContestacionItem}
-          onClose={() => setDocumentRecepcionContestacionItem(null)}
-          item={documentRecepcionContestacionItem}
-        />
-      )}
-
-      {documentNoSujecionItem && (
-        <DocumentoNoSujecionModal 
-          isOpen={!!documentNoSujecionItem}
-          onClose={() => setDocumentNoSujecionItem(null)}
-          item={documentNoSujecionItem}
-        />
-      )}
-
-      {documentDeclaracionVoluntadItem && (
-        <DocumentoDeclaracionVoluntadModal 
-          isOpen={!!documentDeclaracionVoluntadItem}
-          onClose={() => setDocumentDeclaracionVoluntadItem(null)}
-          item={documentDeclaracionVoluntadItem}
-        />
-      )}
-
-      {documentAudienciaConciliacionItem && (
-        <DocumentoAudienciaConciliacionModal 
-          isOpen={!!documentAudienciaConciliacionItem}
-          onClose={() => setDocumentAudienciaConciliacionItem(null)}
-          item={documentAudienciaConciliacionItem}
-        />
-      )}
-
-      {documentAcuerdoSenalamientoItem && (
-        <DocumentoAcuerdoSenalamientoModal 
-          isOpen={!!documentAcuerdoSenalamientoItem}
-          onClose={() => setDocumentAcuerdoSenalamientoItem(null)}
-          item={documentAcuerdoSenalamientoItem}
-        />
-      )}
-
-      {documentAudienciaNoConciliadaItem && (
-        <DocumentoAudienciaNoConciliadaModal 
-          isOpen={!!documentAudienciaNoConciliadaItem}
-          onClose={() => setDocumentAudienciaNoConciliadaItem(null)}
-          item={documentAudienciaNoConciliadaItem}
-        />
-      )}
-
-      {documentDiferimientoAudienciaItem && (
-        <DocumentoDiferimientoAudienciaModal 
-          isOpen={!!documentDiferimientoAudienciaItem}
-          onClose={() => setDocumentDiferimientoAudienciaItem(null)}
-          item={documentDiferimientoAudienciaItem}
-        />
-      )}
+      {dialogs}
     </div>
   );
 };
