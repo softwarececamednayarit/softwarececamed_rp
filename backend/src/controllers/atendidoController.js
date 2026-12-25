@@ -4,8 +4,8 @@
  * migración y eliminación. Respuestas JSON con `ok`/`data` o `message`.
  */
 const Atendido = require('../models/atendidoModel');
-const db = require('../../config/firebase'); // solo usado en migración/batch
-const sheetsService = require('../services/googleSheetsService');
+const atendidoExportService = require('../services/atendidoExportService');
+const atendidoMigrationService = require('../services/atendidoMigrationService');
 const LoggerService = require('../services/loggerService');
 
 // Obtener lista básica — filtros por query (fecha/tipo/nombre)
@@ -103,15 +103,11 @@ const exportarExpedientesAPadron = async (req, res) => {
   try {
     console.log("📄 Generando Padrón...");
     
-    // 👇 REFACTOR: Misma lista que getAllExpedientes, sin duplicar código
-    const listaLimpia = await Atendido.getFullList(req.query);
+    const { sinRegistros, resultado: resultadoSheet } = await atendidoExportService.exportarPadron(req.query);
 
-    if (listaLimpia.length === 0) {
-       return res.status(200).json({ ok: true, message: 'No hay registros para exportar.', count: 0 });
+    if (sinRegistros) {
+      return res.status(200).json({ ok: true, message: 'No hay registros para exportar.', count: 0 });
     }
-
-    // El servicio de Sheets recibe la lista ya limpia
-    const resultadoSheet = await sheetsService.generarReporteCompleto(listaLimpia);
 
     LoggerService.log(
         req.user, 'EXPORTAR', 'PADRON', 
@@ -137,14 +133,11 @@ const exportarRegistroClasico = async (req, res) => {
   try {
     console.log("📊 Generando Registro Clásico...");
 
-    // 👇 REFACTOR: Reutilizamos la lista unificada
-    const fullDataList = await Atendido.getFullList(req.query);
+    const { sinRegistros, resultado } = await atendidoExportService.exportarRegistroClasico(req.query);
 
-    if (fullDataList.length === 0) {
-       return res.status(200).json({ ok: true, message: 'No hay registros.', count: 0 });
+    if (sinRegistros) {
+      return res.status(200).json({ ok: true, message: 'No hay registros.', count: 0 });
     }
-
-    const resultado = await sheetsService.generarReporteClasico(fullDataList);
 
     LoggerService.log(
         req.user, 'EXPORTAR', 'REGISTRO_CLASICO', 
@@ -216,34 +209,8 @@ const getResumenMensual = async (req, res) => {
 const migrarExpedientes = async (req, res) => {
   try {
     console.log("Iniciando migración...");
-    const snapshotAtendidos = await db.collection('atendidos').select().get();
-    const snapshotDetalles = await db.collection('expedientes_detalle').select().get();
-    const idsExistentes = new Set(snapshotDetalles.docs.map(doc => doc.id));
+    const total = await atendidoMigrationService.migrarExpedientes();
 
-    const batch = db.batch();
-    let contador = 0;
-    let lotesProcesados = 0;
-
-    for (const doc of snapshotAtendidos.docs) {
-      if (idsExistentes.has(doc.id)) continue; 
-      
-      batch.set(db.collection('expedientes_detalle').doc(doc.id), {
-        atendido_link_id: doc.id,
-        fecha_migracion: new Date(),
-        historial_clinico: []
-      });
-      
-      contador++;
-      if (contador >= 490) {
-        await batch.commit();
-        lotesProcesados++;
-        contador = 0;
-      }
-    }
-    if (contador > 0) await batch.commit();
-
-    const total = contador + (lotesProcesados * 490);
-    
     // Usuario fallback por si lo corre el sistema
     const usuarioLog = req.user || { id: 'sys', nombre: 'Admin/System', role: 'system' };
     LoggerService.log(usuarioLog, 'MIGRAR', 'SISTEMA', `Migración ejecutada`, { nuevos: total });
