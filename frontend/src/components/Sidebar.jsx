@@ -75,8 +75,7 @@ export const Sidebar = ({ currentView, onNavigate }) => {
   });
 
   // 2. Si el usuario confirma, ejecutamos el logout
-  if (result.isConfirmed) {
-      logout();
+  if (result.isConfirmed && await logout()) {
       toast.success("Sesión cerrada.");
     }
   };

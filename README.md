@@ -57,6 +57,12 @@ npm run dev
 - Frontend: `npm run dev`, `npm run build`, `npm run preview`, `npm run lint`.
 - Backend: `node src/app.js`, `npm start`.
 
+## Sesión con cookies
+- En desarrollo, abre el frontend en `http://localhost:5173` y usa la API en `http://localhost:3000/api`.
+- En producción, configura `NODE_ENV=production`, `JWT_SECRET` y HTTPS. Si la API tiene otro origen, agrega el origen exacto del frontend en `FRONTEND_ORIGINS` y configura `VITE_API_URL` con la URL de la API, incluida la ruta `/api`.
+- Preferir frontend y API en el mismo sitio. Si comparten origen, usar `VITE_API_URL=/api`. Si están en sitios distintos, configura `SESSION_COOKIE_SAME_SITE=none`. En ese caso el navegador puede bloquear la cookie según sus ajustes de privacidad.
+- Al actualizar desde la versión anterior, vuelve a iniciar sesión una vez.
+
 ## Seguridad
 - Nunca subir `FIREBASE_CREDENTIALS` ni `JWT_SECRET` a git.
 - Mantener `backend/.env` fuera del control de versiones.

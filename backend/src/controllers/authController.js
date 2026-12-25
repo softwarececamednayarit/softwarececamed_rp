@@ -1,11 +1,9 @@
 // Controlador `authController` — autenticación y gestión de usuarios.
 // Comentarios breves en español; mantiene la lógica existente.
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+const { setSession, clearSession } = require('../services/sessionService');
 const User = require('../models/userModel');
 const LoggerService = require('../services/loggerService');
-
-const SECRET_KEY = process.env.JWT_SECRET || 'secreto_super_seguro_dev';
 
 // Registro: valida entrada, hashea contraseña y crea usuario
 exports.register = async (req, res) => {
@@ -51,7 +49,7 @@ exports.register = async (req, res) => {
   }
 };
 
-// Login: valida credenciales, verifica estado y devuelve JWT
+// Login: valida credenciales, verifica estado y establece la cookie de sesión
 exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -77,33 +75,34 @@ exports.login = async (req, res) => {
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) return res.status(401).json({ message: errorMsg });
 
-    // 3. Token
-    const token = jwt.sign(
-      { 
-        id: user.id, 
-        email: user.email, 
-        nombre: user.nombre,
-        role: user.role, 
-        permises: user.permises || [] 
-      }, 
-      SECRET_KEY, 
-      { expiresIn: '12h' }
-    );
+    const sessionUser = user.toSafeJSON();
+    setSession(res, sessionUser);
     LoggerService.log(
       { id: user.id, nombre: user.nombre, role: user.role },
       'LOGIN', 'SESION', `Inicio de sesión exitoso`
     );
 
-    res.json({
+    res.set('Cache-Control', 'no-store').json({
       message: 'Inicio de sesión exitoso',
-      token,
-      user: user.toSafeJSON()
+      user: sessionUser,
     });
 
   } catch (error) {
     console.error("Error en login:", error);
     res.status(500).json({ message: 'Error interno del servidor' });
   }
+};
+
+exports.me = (req, res) => {
+  const { id, email, nombre, role, permises, activo, mustChangePassword, createdAt } = req.user;
+  res.set('Cache-Control', 'no-store').json({
+    user: { id, email, nombre, role, permises, activo, mustChangePassword, createdAt },
+  });
+};
+
+exports.logout = (req, res) => {
+  clearSession(res);
+  res.set('Cache-Control', 'no-store').status(204).end();
 };
 
 // Cambiar contraseña (usuario): valida actual y guarda nueva

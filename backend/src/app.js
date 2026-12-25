@@ -12,7 +12,19 @@ const app = express();
 
 // --- Middlewares ---
 // Habilita CORS para que el frontend (vite/puerto diferente) pueda consumir la API.
-app.use(cors());
+const allowedOrigins = (process.env.FRONTEND_ORIGINS || (
+  process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173,http://localhost:4173'
+)).split(',').map(origin => origin.trim()).filter(Boolean);
+
+app.use(cors({ origin: allowedOrigins, credentials: true }));
+
+// También protege los GET existentes que escriben reportes en Sheets.
+app.use('/api', (req, res, next) => {
+  if (req.get('X-Cecamed-Request') !== '1') {
+    return res.status(403).json({ message: 'Solicitud rechazada.' });
+  }
+  next();
+});
 // Parseo automático de JSON en body de peticiones.
 app.use(express.json());
 

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { loginRequest } from '../services/authService'; // <-- Faltaba importar la petición al backend
 import { Mail, Lock, ShieldAlert, Fingerprint, ShieldCheck, ArrowRight, Loader2 } from 'lucide-react';
 import logoCecamed from '../assets/images/logoCecamed.png';
 
@@ -18,12 +17,7 @@ const Login = () => {
     setIsLoading(true);
     
     try {
-      // 1. Hacemos la petición real a la API
-      const data = await loginRequest(email, password);
-      
-      // 2. Guardamos el token y el usuario en el contexto
-      login(data.token, data.user); 
-      
+      await login(email, password);
     } catch (err) {
       console.error("Error de autenticación:", err);
       setError(err.message || 'Error al iniciar sesión. Verifica tus credenciales.');

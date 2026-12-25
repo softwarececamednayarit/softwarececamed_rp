@@ -1,14 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
+import { getSessionRequest, loginRequest, logoutRequest } from '../services/authService';
 
-/**
- * AuthContext
- * Contexto central para manejar autenticación y autorización en el frontend.
- * - `user`: objeto público con información del usuario autenticado.
- * - `login(token, userData)`: guarda `token` + `user` en `localStorage` y actualiza el contexto.
- * - `logout()`: limpia sesión local y restablece el estado.
- * - `loading`: indicador usado mientras se restaura sesión desde `localStorage`.
- * - Helpers: `hasRole`, `hasPermission` para checks UI/server.
- */
 const AuthContext = createContext();
 
 export const useAuth = () => useContext(AuthContext);
@@ -17,47 +10,46 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Efecto de inicialización: intenta restaurar sesión desde localStorage.
   useEffect(() => {
-    const initAuth = () => {
-      try {
-        const storedToken = localStorage.getItem('token');
-        const storedUser = localStorage.getItem('user');
+    const controller = new AbortController();
 
-        // Restauramos sólo si existe token + user (evita estados parciales)
-        if (storedToken && storedUser) {
-          const parsedUser = JSON.parse(storedUser);
-          setUser(parsedUser);
-        }
-      } catch (error) {
-        // Datos corruptos o JSON inválido: limpiar por seguridad
-        console.error('Error al restaurar sesión:', error);
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        setUser(null);
-      } finally {
-        // Ocultar spinner/placeholder en UI aunque fallo o éxito
+    // Elimina las credenciales que dejó la versión anterior.
+    try {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+    } catch {
+      // El navegador puede bloquear el acceso al almacenamiento.
+    }
+
+    getSessionRequest(controller.signal)
+      .catch(() => null)
+      .then(restoredUser => {
+        if (controller.signal.aborted) return;
+        setUser(restoredUser);
         setLoading(false);
-      }
-    };
+      });
 
-    initAuth();
+    return () => controller.abort();
   }, []);
 
-  // login: persistir token + user en localStorage y actualizar contexto
-  const login = (token, userData) => {
-    localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify(userData));
-    setUser(userData);
+  const login = async (email, password) => {
+    await loginRequest(email, password);
+    try {
+      setUser(await getSessionRequest());
+    } catch {
+      throw new Error('No se pudo confirmar la sesión. Verifica que el navegador permita la cookie.');
+    }
   };
 
-  // logout: limpiar persistencia local y estado de usuario
-  const logout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    setUser(null);
-    // Nota: si quieres forzar redirección, hazlo desde quien llama o descomenta la línea siguiente
-    // window.location.href = '/';
+  const logout = async () => {
+    try {
+      await logoutRequest();
+      setUser(null);
+      return true;
+    } catch {
+      toast.error('No se pudo cerrar sesión. Intenta de nuevo.');
+      return false;
+    }
   };
 
   // hasRole: chequeo simple de roles (acepta string o array)

@@ -14,6 +14,13 @@ export const loginRequest = async (email, password) => {
   }
 };
 
+export const getSessionRequest = async (signal) => {
+  const response = await api.get('/auth/me', { signal, skipSessionRedirect: true });
+  return response.data.user;
+};
+
+export const logoutRequest = () => api.post('/auth/logout');
+
 // Usuario cambia SU PROPIA contraseña
 export const changePasswordRequest = async (email, currentPassword, newPassword) => {
   try {
