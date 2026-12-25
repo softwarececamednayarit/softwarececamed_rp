@@ -60,6 +60,14 @@ export const agregarHistorialManual = async (archivoId, descripcion) => {
   return response.data;
 };
 
+const obtenerPdf = async (id, signal) => {
+  const response = await api.get(ENDPOINT + '/' + encodeURIComponent(id) + '/pdf', {
+    responseType: 'blob',
+    signal,
+  });
+  return response.data;
+};
+
 const generarReporteSheets = async () => {
   const response = await api.get(`${ENDPOINT}/generarReporte`);
   return response.data;
@@ -76,5 +84,6 @@ export default {
   actualizarPermisos,
   getHistorialArchivo,
   agregarHistorialManual,
-  generarReporteSheets
+  generarReporteSheets,
+  obtenerPdf
 };

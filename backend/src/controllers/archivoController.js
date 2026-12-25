@@ -1,3 +1,4 @@
+const { pipeline } = require('node:stream/promises');
 const driveService = require('../services/googleDriveService');
 const ArchivoModel = require('../models/archivoModel');
 const LoggerService = require('../services/loggerService');
@@ -88,6 +89,10 @@ exports.actualizarPermisos = async (req, res) => {
 
     const archivo = await ArchivoModel.obtenerPorId(id);
     if (!archivo) return res.status(404).json({ error: 'Archivo no encontrado.' });
+
+    if (archivo.propietarioId !== req.user.id) {
+      return res.status(403).json({ error: 'Solo el propietario puede cambiar el acceso.' });
+    }
 
     const permisosAnteriores = archivo.permisos || [];
     const usuariosAgregados = permisos.filter(userId => !permisosAnteriores.includes(userId));
@@ -303,5 +308,34 @@ exports.generarReporteExcel = async (req, res) => {
   } catch (error) {
     console.error("Error en generarReporteExcel:", error);
     res.status(500).json({ success: false, error: error.message });
+  }
+};
+exports.verArchivo = async (req, res) => {
+  try {
+    const archivo = await ArchivoModel.obtenerPorId(req.params.id);
+    if (!archivo || archivo.estado !== 'activo' || !archivo.driveId) {
+      return res.status(404).json({ error: 'Archivo no disponible.' });
+    }
+
+    const { id } = req.user;
+    const compartido = Array.isArray(archivo.permisos) && archivo.permisos.includes(id);
+    if (!id || (archivo.propietarioId !== id && !compartido)) {
+      return res.status(403).json({ error: 'No tienes permiso para ver este archivo.' });
+    }
+
+    const pdf = await driveService.getFileStream(archivo.driveId);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': 'inline',
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    await pipeline(pdf, res);
+  } catch (error) {
+    console.error('Error al abrir archivo:', error.message);
+    if (!res.headersSent && !res.destroyed) {
+      res.removeHeader('Content-Disposition');
+      res.status(500).json({ error: 'No se pudo abrir el archivo.' });
+    }
   }
 };

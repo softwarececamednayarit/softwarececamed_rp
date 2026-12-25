@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import PdfPreview from './PdfPreview';
+import { useAuth } from '../context/AuthContext';
 import ShareModal from './ShareModal';
 import HistorialModal from './HistorialModal';
 import { 
@@ -10,6 +12,8 @@ import Swal from 'sweetalert2';
 import archivosService from '../services/archivosService';
 
 const FileTable = ({ archivos, onRefresh, onEdit }) => {
+  const { user } = useAuth();
+  const [pdfFile, setPdfFile] = useState(null);
   const [selectedFileForShare, setSelectedFileForShare] = useState(null);
   const [modalHistorialAbierto, setModalHistorialAbierto] = useState(false);
   const [archivoParaHistorial, setArchivoParaHistorial] = useState(null);
@@ -42,7 +46,7 @@ const FileTable = ({ archivos, onRefresh, onEdit }) => {
           toast.success("Movido a la papelera", { id: toastId });
           onRefresh();
         }
-      } catch (error) {
+      } catch {
         toast.error("Error al mover archivo", { id: toastId });
       }
     }
@@ -159,9 +163,9 @@ const FileTable = ({ archivos, onRefresh, onEdit }) => {
                     </button>
                   ) : (
                     <>
-                      <button onClick={() => setSelectedFileForShare(file)} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all" title="Compartir">
+                      {file.propietarioId === user?.id && <button onClick={() => setSelectedFileForShare(file)} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all" title="Compartir">
                         <UserPlus size={20} />
-                      </button>
+                      </button>}
                       <button 
                         onClick={() => {
                           setArchivoParaHistorial(file);
@@ -172,10 +176,10 @@ const FileTable = ({ archivos, onRefresh, onEdit }) => {
                       >
                         <Clock size={20} />
                       </button>
-                      <a href={file.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-4 py-2 bg-slate-50 text-slate-600 rounded-xl font-bold text-xs hover:bg-indigo-600 hover:text-white transition-all">
+                      <button type="button" onClick={() => setPdfFile(file)} className="flex items-center gap-2 px-4 py-2 bg-slate-50 text-slate-600 rounded-xl font-bold text-xs hover:bg-indigo-600 hover:text-white transition-all">
                         <ExternalLink size={16} />
-                        <span>Abrir</span>
-                      </a>
+                        <span>Ver archivo</span>
+                      </button>
                       <button onClick={() => onEdit(file)} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all" title="Editar">
                         <Edit3 size={20} />
                       </button>
@@ -191,6 +195,8 @@ const FileTable = ({ archivos, onRefresh, onEdit }) => {
           );
         })}
       </div>
+
+      {pdfFile && <PdfPreview key={pdfFile.id} file={pdfFile} onClose={() => setPdfFile(null)} />}
 
       <ShareModal 
         isOpen={!!selectedFileForShare}

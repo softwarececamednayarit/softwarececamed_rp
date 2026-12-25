@@ -26,6 +26,8 @@ router.patch('/:id/permisos', verifyToken, archivoController.actualizarPermisos)
 
 router.post('/:id/historial', verifyToken, archivoController.agregarHistorialManual);
 
+router.get('/:id/pdf', archivoController.verArchivo);
+
 router.get('/:id/historial', verifyToken, archivoController.getHistorialArchivo);
 
 module.exports = router;
