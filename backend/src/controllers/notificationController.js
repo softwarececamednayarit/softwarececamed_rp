@@ -12,7 +12,8 @@ exports.getNoLeidas = async (req, res) => {
 exports.marcarLeida = async (req, res) => {
   try {
     const { id } = req.params;
-    await NotificacionModel.marcarComoLeida(id);
+    const encontrada = await NotificacionModel.marcarComoLeida(id, req.user.id);
+    if (!encontrada) return res.status(404).json({ error: 'Notificación no encontrada.' });
     res.json({ success: true, message: 'Notificación marcada como leída' });
   } catch (error) {
     res.status(500).json({ error: error.message });

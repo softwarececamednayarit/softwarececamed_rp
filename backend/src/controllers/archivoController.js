@@ -90,14 +90,8 @@ exports.actualizarPermisos = async (req, res) => {
       return res.status(400).json({ error: 'El campo permisos debe ser un arreglo.' });
     }
 
-    const archivo = await ArchivoModel.obtenerPorId(id);
-    if (!archivo) return res.status(404).json({ error: 'Archivo no encontrado.' });
-
-    if (archivo.propietarioId !== req.user.id) {
-      return res.status(403).json({ error: 'Solo el propietario puede cambiar el acceso.' });
-    }
-
-    const permisosAnteriores = archivo.permisos || [];
+    const archivo = req.archivo;
+    const permisosAnteriores = Array.isArray(archivo.permisos) ? archivo.permisos : [];
     const usuariosAgregados = permisos.filter(userId => !permisosAnteriores.includes(userId));
     const usuariosEliminados = permisosAnteriores.filter(userId => !permisos.includes(userId) && userId !== 'General');
     const autorAccion = req.user.nombre || 'el propietario';
@@ -175,8 +169,7 @@ exports.editarArchivo = async (req, res) => {
       estatusActual, porcentajeAvance 
     } = req.body;
     
-    const archivoActual = await ArchivoModel.obtenerPorId(id);
-    if (!archivoActual) return res.status(404).json({ error: 'El expediente no existe.' });
+    const archivoActual = req.archivo;
 
     if (nombreOriginal && nombreOriginal !== archivoActual.nombreOriginal) {
       await driveService.actualizarNombreArchivo(archivoActual.driveId, nombreOriginal);
@@ -315,15 +308,9 @@ exports.generarReporteExcel = async (req, res) => {
 };
 exports.verArchivo = async (req, res) => {
   try {
-    const archivo = await ArchivoModel.obtenerPorId(req.params.id);
-    if (!archivo || archivo.estado !== 'activo' || !archivo.driveId) {
+    const archivo = req.archivo;
+    if (!archivo.driveId) {
       return res.status(404).json({ error: 'Archivo no disponible.' });
-    }
-
-    const { id } = req.user;
-    const compartido = Array.isArray(archivo.permisos) && archivo.permisos.includes(id);
-    if (!id || (archivo.propietarioId !== id && !compartido)) {
-      return res.status(403).json({ error: 'No tienes permiso para ver este archivo.' });
     }
 
     const pdf = await driveService.getFileStream(archivo.driveId);

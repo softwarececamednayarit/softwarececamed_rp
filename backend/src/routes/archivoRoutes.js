@@ -1,33 +1,36 @@
 const express = require('express');
 const router = express.Router();
-const { verifyToken } = require('../middleware/authMiddleware');
+const { requireArchivoAccess } = require('../middleware/archivoAccessMiddleware');
+const { verifyToken, requirePermission } = require('../middleware/authMiddleware');
 const upload = require('../middleware/uploadMiddleware'); // Importación del middleware centralizado
 const archivoController = require('../controllers/archivoController');
 
 // Aplicación de seguridad global para el archivo de rutas
 router.use(verifyToken);
+const lectura = requireArchivoAccess();
+const escritura = requireArchivoAccess({ propietario: true });
 
 // Registro de oficio y subida a Drive
 router.post('/subir', upload.single('archivo'), archivoController.subirArchivo);
 
-router.get('/mis-archivos', verifyToken, archivoController.getMisArchivos);
+router.get('/mis-archivos', archivoController.getMisArchivos);
 
-router.get('/papelera', verifyToken, archivoController.getPapelera);
+router.get('/papelera', archivoController.getPapelera);
 
-router.get('/compartidos', verifyToken, archivoController.getCompartidos);
+router.get('/compartidos', archivoController.getCompartidos);
 
-router.get('/generarReporte', verifyToken, archivoController.generarReporteExcel);
+router.get('/generarReporte', requirePermission('exportar_archivos'), archivoController.generarReporteExcel);
 
-router.put('/:id', verifyToken, archivoController.editarArchivo);
+router.put('/:id', escritura, archivoController.editarArchivo);
 
-router.patch('/:id/eliminar', verifyToken, archivoController.eliminarArchivo);
+router.patch('/:id/eliminar', escritura, archivoController.eliminarArchivo);
 
-router.patch('/:id/permisos', verifyToken, archivoController.actualizarPermisos);
+router.patch('/:id/permisos', escritura, archivoController.actualizarPermisos);
 
-router.post('/:id/historial', verifyToken, archivoController.agregarHistorialManual);
+router.post('/:id/historial', escritura, archivoController.agregarHistorialManual);
 
-router.get('/:id/pdf', archivoController.verArchivo);
+router.get('/:id/pdf', lectura, archivoController.verArchivo);
 
-router.get('/:id/historial', verifyToken, archivoController.getHistorialArchivo);
+router.get('/:id/historial', lectura, archivoController.getHistorialArchivo);
 
 module.exports = router;

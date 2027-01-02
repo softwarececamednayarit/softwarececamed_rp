@@ -8,8 +8,11 @@ import { toast } from 'react-hot-toast';
 import UploadModal from '../components/UploadModal'; 
 import FileTable from '../components/FileTable';
 import archivosService from '../services/archivosService';
+import { useAuth } from '../context/AuthContext';
 
 const Archivos = () => {
+  const { user } = useAuth();
+  const puedeExportar = user?.role === 'Desarrollador' || user?.permises?.includes('exportar_archivos');
   const [loading, setLoading] = useState(true);
   const [isGeneratingReport, setIsGeneratingReport] = useState(false); // <-- Nuevo estado para el reporte
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
@@ -148,7 +151,7 @@ const Archivos = () => {
           </button>
           
           {/* --- NUEVO BOTÓN DE REPORTE --- */}
-          <button 
+          {puedeExportar && <button
             onClick={handleGenerarReporte} 
             disabled={isGeneratingReport || loading} 
             className="flex items-center gap-2 bg-emerald-50 text-emerald-600 px-5 py-3 rounded-2xl font-bold hover:bg-emerald-100 hover:text-emerald-700 transition-all disabled:opacity-50 active:scale-95 border border-emerald-100/50"
@@ -156,7 +159,7 @@ const Archivos = () => {
           >
             {isGeneratingReport ? <Loader2 size={20} className="animate-spin" /> : <FileSpreadsheet size={20} />}
             <span className="hidden lg:inline">Generar Reporte</span>
-          </button>
+          </button>}
 
           <button onClick={handleOpenUpload} className="flex items-center gap-2 bg-slate-900 text-white px-6 py-3 rounded-2xl font-bold hover:bg-indigo-600 transition-all shadow-lg shadow-slate-900/20 active:scale-95">
             <Plus size={20} />

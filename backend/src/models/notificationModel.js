@@ -30,11 +30,14 @@ const NotificacionModel = {
     return notificaciones.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
   },
 
-  marcarComoLeida: async (notificacionId) => {
-    await db.collection('notificaciones').doc(notificacionId).update({
-      leida: true
+  marcarComoLeida: async (notificacionId, usuarioId) => {
+    const referencia = db.collection('notificaciones').doc(notificacionId);
+    return db.runTransaction(async transaccion => {
+      const aviso = await transaccion.get(referencia);
+      if (!usuarioId || !aviso.exists || aviso.data().usuarioId !== usuarioId) return false;
+      if (!aviso.data().leida) transaccion.update(referencia, { leida: true });
+      return true;
     });
-    return true;
   }
 };
 

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { getHistorialArchivo, agregarHistorialManual } from '../services/archivosService';
 import { Clock, Plus, X } from 'lucide-react';
 
-export default function HistorialModal({ isOpen, onClose, archivoId, nombreArchivo }) {
+export default function HistorialModal({ isOpen, onClose, archivoId, nombreArchivo, puedeAgregarNota }) {
   const [historial, setHistorial] = useState([]);
   const [nuevaDescripcion, setNuevaDescripcion] = useState('');
   const [cargando, setCargando] = useState(false);
@@ -103,7 +103,7 @@ export default function HistorialModal({ isOpen, onClose, archivoId, nombreArchi
         </div>
 
         {/* Formulario */}
-        <div className="p-4 border-t border-slate-100 bg-slate-50 rounded-b-[2.5rem]">
+        {puedeAgregarNota && <div className="p-4 border-t border-slate-100 bg-slate-50 rounded-b-[2.5rem]">
           <form onSubmit={handleAgregarManual} className="flex gap-3">
             <input
               type="text"
@@ -122,7 +122,7 @@ export default function HistorialModal({ isOpen, onClose, archivoId, nombreArchi
               <span className="hidden sm:inline">{cargando ? 'Guardando...' : 'Añadir'}</span>
             </button>
           </form>
-        </div>
+        </div>}
 
       </div>
     </div>

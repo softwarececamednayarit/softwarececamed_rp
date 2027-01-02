@@ -57,6 +57,7 @@ const FileTable = ({ archivos, onRefresh, onEdit }) => {
       <div className="grid grid-cols-1 gap-4">
         {archivos.map((file) => {
           const isDeleted = file.estado === 'borrado';
+          const esPropietario = file.propietarioId === user?.id;
 
           return (
             <div 
@@ -163,7 +164,7 @@ const FileTable = ({ archivos, onRefresh, onEdit }) => {
                     </button>
                   ) : (
                     <>
-                      {file.propietarioId === user?.id && <button onClick={() => setSelectedFileForShare(file)} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all" title="Compartir">
+                      {esPropietario && <button onClick={() => setSelectedFileForShare(file)} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all" title="Compartir">
                         <UserPlus size={20} />
                       </button>}
                       <button 
@@ -180,12 +181,16 @@ const FileTable = ({ archivos, onRefresh, onEdit }) => {
                         <ExternalLink size={16} />
                         <span>Ver archivo</span>
                       </button>
-                      <button onClick={() => onEdit(file)} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all" title="Editar">
-                        <Edit3 size={20} />
-                      </button>
-                      <button onClick={() => handleDelete(file.id, file.nombreOriginal)} className="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-all" title="Eliminar">
-                        <Trash2 size={20} />
-                      </button>
+                      {esPropietario && (
+                        <>
+                          <button onClick={() => onEdit(file)} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all" title="Editar">
+                            <Edit3 size={20} />
+                          </button>
+                          <button onClick={() => handleDelete(file.id, file.nombreOriginal)} className="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-all" title="Eliminar">
+                            <Trash2 size={20} />
+                          </button>
+                        </>
+                      )}
                     </>
                   )}
                 </div>
@@ -214,6 +219,7 @@ const FileTable = ({ archivos, onRefresh, onEdit }) => {
             setArchivoParaHistorial(null);
           }}
           archivoId={archivoParaHistorial.id}
+          puedeAgregarNota={archivoParaHistorial.propietarioId === user?.id}
           nombreArchivo={archivoParaHistorial.nombreOriginal}
         />
       )}

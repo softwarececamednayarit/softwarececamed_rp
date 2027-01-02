@@ -20,6 +20,7 @@ import {
 
 const MODULOS_SISTEMA = [
   { id: 'recepcion', label: 'Recepción' },
+  { id: 'exportar_archivos', label: 'Exportar reporte de Archivos' },
   { id: 'padron', label: 'Padrón' },
   { id: 'gestion', label: 'Gestión' },
   { id: 'estadisticas', label: 'Estadísticas' },

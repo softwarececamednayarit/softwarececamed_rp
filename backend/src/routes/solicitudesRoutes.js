@@ -1,10 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const solicitudesController = require('../controllers/solicitudController');
-const { verifyToken } = require('../middleware/authMiddleware');
+const { verifyToken, requirePermission } = require('../middleware/authMiddleware');
 
-// Todas las rutas requieren token
-router.use(verifyToken);
+router.use(verifyToken, requirePermission('recepcion'));
 
 // Lista por estado (query: status)
 router.get('/', solicitudesController.obtenerPorStatus);
