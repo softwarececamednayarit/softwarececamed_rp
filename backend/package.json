@@ -1,7 +1,8 @@
 {
   "scripts": {
     "start": "node src/app.js",
-    "dev": "nodemon src/app.js"
+    "dev": "nodemon src/app.js",
+    "test:regresion": "node --test tests/regresion-critica.test.cjs"
   },
   "dependencies": {
     "bcryptjs": "3.0.3",

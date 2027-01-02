@@ -73,7 +73,19 @@ npm run dev
 
 ## Testing y calidad
 - Ejecutar `npm run lint` en `frontend`.
-- Recomendado: añadir tests con Jest + React Testing Library (frontend) y Jest + supertest (backend).
+
+Las pruebas de regresión crítica requieren Node.js 22.12 o posterior. Las del backend simulan Firestore, Google Sheets y bitácora. Las del frontend abren SACRE localmente, simulan la API y bloquean las solicitudes a otros orígenes. Se ejecutan con datos ficticios y sin credenciales.
+
+```sh
+npm --prefix backend run test:regresion
+npm --prefix frontend ci
+npm --prefix frontend exec -- playwright install chromium
+npm --prefix frontend run test:regresion
+```
+
+Si ya tienes Edge, puedes usarlo con `PLAYWRIGHT_CHANNEL=msedge` en el entorno y omitir la instalación de Chromium. Playwright inicia y detiene Vite en el puerto local 43755 por defecto. Usa `REGRESION_PUERTO` para elegir otro puerto libre.
+
+Para validar el conjunto completo, ejecuta la suite sobre un árbol con las correcciones de `fix/atendidos-estadisticas`, `fix/representante-legal` y `fix/exportaciones-sheets`. En una rama anterior a esas correcciones, la suite reporta los defectos que todavía estén presentes.
 
 ## Contribución
 - Mensajes de commit: seguir Conventional Commits (ej: `feat(...)`, `fix(...)`, `docs(...)`).
