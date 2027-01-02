@@ -1,7 +1,7 @@
 // Tarjeta estadística reutilizable usada en el dashboard.
 // Props:
 // - title: etiqueta descriptiva (string)
-// - count: número mostrado (number)
+// - count: número mostrado, o un valor ausente si todavía no está disponible
 // - icon: componente React del icono (ej. <SomeIcon />)
 // - colorClass: clases tailwind para el fondo del icono (string)
 // Uso: se coloca en filas de indicadores para mostrar métricas principales.
@@ -18,7 +18,7 @@ export const StatCard = ({ title, count, icon, colorClass }) => (
         {title}
       </p>
       <h3 className="text-3xl font-black text-slate-900 tracking-tight">
-        {count.toLocaleString()} 
+        {count?.toLocaleString() ?? '—'}
       </h3>
     </div>
   </div>

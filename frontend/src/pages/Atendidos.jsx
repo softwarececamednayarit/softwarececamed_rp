@@ -18,6 +18,7 @@ const Atendidos = () => {
   const [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState({ data: [], count: 0, nextCursor: null });
   const [stats, setStats] = useState({});
+  const [statsStatus, setStatsStatus] = useState('loading');
   const page = cursors.length;
   const cursor = cursors.at(-1);
   const [selectedItem, setSelectedItem] = useState(null);
@@ -48,8 +49,15 @@ const Atendidos = () => {
   useEffect(() => {
     const controller = new AbortController();
     AtendidosService.getCounters(anio, controller.signal, refresh > 0)
-      .then(data => { if (!controller.signal.aborted) setStats(data); })
-      .catch(() => { if (!controller.signal.aborted) toast.error('No se pudieron cargar los contadores.'); });
+      .then(data => {
+        if (controller.signal.aborted) return;
+        setStats(data ?? {});
+        setStatsStatus('loaded');
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setStatsStatus('error');
+      });
     return () => controller.abort();
   }, [anio, refresh]);
 
@@ -75,13 +83,19 @@ const Atendidos = () => {
     };
   }, [anio, filters, cursor, refresh]);
 
-  const handleYearChange = (year) => {
+  const resetPeriodStats = () => {
     setStats(previous => ({ total: previous.total, firstYear: previous.firstYear }));
+    setStatsStatus('loading');
+  };
+
+  const handleYearChange = (year) => {
+    resetPeriodStats();
     setAnio(year);
     setCursors([null]);
   };
 
   const fetchData = () => {
+    resetPeriodStats();
     setCursors([null]);
     setRefresh(value => value + 1);
   };
@@ -118,7 +132,7 @@ const Atendidos = () => {
             <div className="flex flex-col items-start md:items-center">
                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Histórico</span>
                 <div className="flex items-baseline gap-1">
-                    <span className="text-4xl font-black text-slate-900 leading-none">{stats.total}</span>
+                    <span className="text-4xl font-black text-slate-900 leading-none">{stats.total ?? '—'}</span>
                     <span className="text-sm font-bold text-slate-400">Reg.</span>
                 </div>
             </div>
@@ -135,6 +149,10 @@ const Atendidos = () => {
         </header>
 
         <p className="text-sm font-semibold text-slate-600">Total del periodo: {stats.periodTotal ?? "—"}</p>
+        <div role="status" className="text-sm text-slate-600">
+          {statsStatus === 'loading' && 'Cargando contadores…'}
+          {statsStatus === 'error' && 'No se pudieron cargar los contadores. Usa Sincronizar para reintentar.'}
+        </div>
 
         {/* ESTADÍSTICAS - 5 TARJETAS EN UNA SOLA FILA */}
         <section className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-6">
@@ -151,19 +169,19 @@ const Atendidos = () => {
                 </div>
                 <div>
                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Asesorías</p>
-                    <h3 className="text-3xl font-black text-slate-900 leading-none">{stats.totalAsesorias}</h3>
+                    <h3 className="text-3xl font-black text-slate-900 leading-none">{stats.totalAsesorias ?? '—'}</h3>
                 </div>
             </div>
             <div className="absolute inset-0 bg-blue-600 z-10 opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col justify-center">
                <div className="flex h-full divide-x divide-white/20 relative z-20">
                   <div className="flex-1 flex flex-col items-center justify-center p-2 text-center group/item">
                       <div className="mb-1 text-blue-200 group-hover/item:text-white transition-colors"><Zap size={20} /></div>
-                      <span className="text-2xl font-black text-white">{stats.asesoriaInmediata}</span>
+                      <span className="text-2xl font-black text-white">{stats.asesoriaInmediata ?? '—'}</span>
                       <span className="text-[9px] font-bold text-blue-200 uppercase tracking-widest mt-1">Inmediata</span>
                   </div>
                   <div className="flex-1 flex flex-col items-center justify-center p-2 text-center group/item">
                       <div className="mb-1 text-blue-200 group-hover/item:text-white transition-colors"><FileText size={20} /></div>
-                      <span className="text-2xl font-black text-white">{stats.asesoriaGeneral}</span>
+                      <span className="text-2xl font-black text-white">{stats.asesoriaGeneral ?? '—'}</span>
                       <span className="text-[9px] font-bold text-blue-200 uppercase tracking-widest mt-1">General</span>
                   </div>
                </div>
