@@ -53,7 +53,7 @@ export const Gestion = () => {
 
     } catch (error) {
       console.error("Error sync:", error);
-      toast.error("Hubo un problema al conectar con el servidor.");
+      toast.error(error.response?.data?.message || 'No se pudo confirmar la exportación. Consulta la hoja antes de reintentar.');
     } finally {
       setIsSyncing(false);
     }

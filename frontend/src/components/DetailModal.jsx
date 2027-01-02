@@ -27,6 +27,7 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
   // --- ESTADOS ---
   const [activeTab, setActiveTab] = useState(initialTab); 
   const [loading, setLoading] = useState(true);
+  const [errorDetalle, setErrorDetalle] = useState('');
   const [saving, setSaving] = useState(false);
   const [isEditingPadron, setIsEditingPadron] = useState(false);
   const changed = useRef(false);
@@ -46,7 +47,7 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
     tipo_beneficiario: '', criterio_seleccion: '', tipo_apoyo: '', monto_apoyo: '',
     parentesco: '', estado_civil: '', cargo_ocupacion: '', actividad_apoyo: '',
     municipio: '', localidad: '', domicilio: '', diagnostico: '',
-    foraneo: false, representante: '', via_telefonica: false, especialidad: '',
+    foraneo: false, via_telefonica: false, especialidad: '',
     motivo_inconformidad: '', submotivo: '', tipo_asunto: '', observaciones_servicio: '',
     servicio: '', no_asignado: '', prestador_nombre: '', expediente_dga: '',
     fecha_oficio: '', numero_oficio: '', autoridad_solicitante: '', nombre_solicitante: '',
@@ -65,7 +66,12 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
     const fetchFullData = async () => {
       try {
         setLoading(true);
+        setErrorDetalle('');
+        setFullData(null);
+        setIsEditingPadron(false);
+        setRepresentanteData(null);
         const response = await AtendidosService.getCompleto(itemId);
+        if (!response.ok) throw new Error('No se pudo cargar el detalle del expediente.');
         
         if (isMounted && response.ok) {
           const data = response.data;
@@ -99,7 +105,6 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
             domicilio: data.domicilio || '',
             diagnostico: data.diagnostico || '',
             foraneo: data.foraneo === true || data.foraneo === "true",
-            representante: data.representante || '',
             via_telefonica: data.via_telefonica === true || data.via_telefonica === "true",
             especialidad: data.especialidad || '',
             motivo_inconformidad: data.motivo_inconformidad || '',
@@ -126,7 +131,9 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
           });
         }
       } catch (error) {
-        console.error("Error cargando expediente completo", error);
+        if (isMounted) {
+          setErrorDetalle(error.response?.data?.message || 'No se pudo cargar el detalle del expediente.');
+        }
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -204,7 +211,7 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
       setIsEditingPadron(false); 
     } catch (error) {
       console.error(error);
-      toast.error("Error al guardar la información.");
+      toast.error(error.response?.data?.error || "Error al guardar la información.");
     } finally {
       setSaving(false);
     }
@@ -263,6 +270,7 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
   };
 
   const displayData = fullData ? { ...item, ...fullData } : item;
+  const detalleDisponible = !loading && !errorDetalle && Boolean(fullData);
   const isDictamen = displayData?.tipo === 'Dictamen' || displayData?.tipo === 'DICTAMEN' || padronForm?.actividad_apoyo === 'Dictamen';
 
   return (
@@ -302,7 +310,7 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
                         <select 
                             value={statusSiremed} 
                             onChange={handleStatusChange}
-                            disabled={updatingStatus}
+                            disabled={updatingStatus || !detalleDisponible}
                             className={`
                                 appearance-none cursor-pointer
                                 pl-3 pr-8 py-1.5 rounded-lg text-xs font-bold border focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-lg
@@ -355,11 +363,16 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
             </div>
           )}
 
-          {activeTab === 'general' && (
+          {errorDetalle && (
+            <p role="alert" className="p-4 rounded-xl bg-rose-50 text-rose-800">
+              {errorDetalle} Cierra el detalle y vuelve a abrirlo para reintentar.
+            </p>
+          )}
+          {detalleDisponible && activeTab === 'general' && (
              <DetailGeneralTab displayData={displayData} isDictamen={isDictamen} />
           )}
 
-          {activeTab === 'padron' && (
+          {detalleDisponible && activeTab === 'padron' && (
              <DetailPadronTab 
                 isEditingPadron={isEditingPadron}
                 setIsEditingPadron={setIsEditingPadron}
@@ -373,7 +386,7 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
              />
           )}
 
-          {activeTab === 'representante' && (
+          {detalleDisponible && activeTab === 'representante' && (
              <DetailRepresentanteTab 
                 expedienteId={item.id} 
                 initialData={representanteData}
@@ -388,16 +401,16 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
         {/* --- FOOTER --- */}
         <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-between items-center shrink-0">
           <div className="flex items-center gap-3">
-             {user?.role === 'Desarrollador' && <button onClick={handleDelete} disabled={isDeleting || saving} className="flex items-center gap-2 px-4 py-3 bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 rounded-2xl font-bold text-xs transition-colors shadow-sm disabled:opacity-50">
+             {detalleDisponible && user?.role === 'Desarrollador' && <button onClick={handleDelete} disabled={isDeleting || saving} className="flex items-center gap-2 px-4 py-3 bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 rounded-2xl font-bold text-xs transition-colors shadow-sm disabled:opacity-50">
                 {isDeleting ? <Loader2 size={16} className="animate-spin"/> : <Trash2 size={16} />}
                 <span className="hidden sm:inline">{isDeleting ? 'Eliminando...' : 'Eliminar'}</span>
              </button>}
-             <button onClick={handleCopyForPlatform} className="flex items-center gap-2 px-4 py-3 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-2xl font-bold text-xs transition-colors border border-indigo-100 shadow-sm">
+             <button onClick={handleCopyForPlatform} disabled={!detalleDisponible} className="flex items-center gap-2 px-4 py-3 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-2xl font-bold text-xs transition-colors border border-indigo-100 shadow-sm">
                 <Copy size={16} /> <span className="hidden sm:inline">Copiar</span>
              </button>
           </div>
           <div className="flex items-center gap-4">
-            {activeTab === 'padron' && isEditingPadron ? (
+            {detalleDisponible && activeTab === 'padron' && isEditingPadron ? (
                 <>
                     <button onClick={() => setIsEditingPadron(false)} className="px-6 py-3 text-slate-500 hover:bg-slate-100 rounded-2xl font-bold text-sm transition-all flex items-center gap-2">
                         <Ban size={16}/> Cancelar

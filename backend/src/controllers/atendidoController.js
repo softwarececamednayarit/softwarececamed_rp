@@ -8,6 +8,19 @@ const Atendido = require('../models/atendidoModel');
 const atendidoExportService = require('../services/atendidoExportService');
 const atendidoMigrationService = require('../services/atendidoMigrationService');
 const LoggerService = require('../services/loggerService');
+const ExpedienteError = require('../utils/expedienteError');
+const {
+  validarPadron, validarRepresentante, validarDocumentos, validarSiremed, validarSeguimiento,
+} = require('../utils/validarExpediente');
+
+function responderErrorExpediente(res, error, mensaje, campo = 'message') {
+  if (error instanceof ExpedienteError) {
+    if (error.status >= 500) console.error(error.code, error.cause?.code ?? '');
+    return res.status(error.status).json({ ok: false, code: error.code, [campo]: error.message });
+  }
+  console.error(mensaje, error.code ?? '');
+  return res.status(500).json({ ok: false, [campo]: mensaje });
+}
 
 // Obtener lista básica — filtros por query (fecha/tipo/nombre)
 const getAtendidos = async (req, res) => {
@@ -53,23 +66,17 @@ const getExpedienteCompleto = async (req, res) => {
       return res.status(404).json({ ok: false, message: 'Expediente no encontrado' });
     }
 
-    res.status(200).json({ ok: true, data: fullData });
+    res.status(200).json({ ok: true, ...fullData });
   } catch (error) {
-    res.status(500).json({ ok: false, message: error.message });
+    return responderErrorExpediente(res, error, 'No se pudo consultar el expediente.');
   }
 };
 
 // Actualizar/guardar detalles del expediente (merge)
 const updateExpedienteDetalle = async (req, res) => {
   const { id } = req.params;
-  const data = req.body;
-
   try {
-    // Validar existencia
-    const exists = await Atendido.getById(id);
-    if (!exists) return res.status(404).json({ message: "El expediente base no existe." });
-
-    // 👇 REFACTOR: El modelo se encarga de limpiar y guardar
+    const data = validarPadron(req.body);
     await Atendido.saveDetalle(id, data);
 
     // LOG
@@ -81,8 +88,7 @@ const updateExpedienteDetalle = async (req, res) => {
 
     res.json({ success: true, message: 'Expediente actualizado correctamente.' });
   } catch (error) {
-    console.error("Error update:", error);
-    res.status(500).json({ error: 'Error al actualizar datos' });
+    return responderErrorExpediente(res, error, 'No se pudo actualizar el expediente.', 'error');
   }
 };
 
@@ -96,8 +102,7 @@ const getAllExpedientes = async (req, res) => {
     
     res.status(200).json({ ok: true, count: fullDataList.length, data: fullDataList });
   } catch (error) {
-    console.error("Error getAll:", error);
-    res.status(500).json({ ok: false, message: error.message });
+    return responderErrorExpediente(res, error, 'No se pudo cargar la lista de expedientes.');
   }
 };
 
@@ -126,8 +131,7 @@ const exportarExpedientesAPadron = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Error Padrón:", error);
-    res.status(500).json({ ok: false, message: error.message });
+    return responderErrorExpediente(res, error, 'No se pudo confirmar la actualización de Padrón en Google Sheets. Consulta la hoja antes de reintentar.');
   }
 };
 
@@ -156,23 +160,15 @@ const exportarRegistroClasico = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Error Registro Clásico:", error);
-    res.status(500).json({ ok: false, message: error.message });
+    return responderErrorExpediente(res, error, 'No se pudo confirmar la actualización de Registro Clásico en Google Sheets. Consulta la hoja antes de reintentar.');
   }
 };
 
 // Actualizar campo `estatus_siremed` en el detalle
 const updateEstatusSiremed = async (req, res) => {
   const { id } = req.params;
-  const { estatus_siremed } = req.body; 
-
   try {
-    if (estatus_siremed === undefined) return res.status(400).json({ message: "Falta estatus." });
-
-    const exists = await Atendido.getById(id);
-    if (!exists) return res.status(404).json({ message: "Expediente no existe." });
-
-    // 👇 REFACTOR: Reusamos el saveDetalle, es lo mismo
+    const { estatus_siremed } = validarSiremed(req.body);
     await Atendido.saveDetalle(id, { estatus_siremed });
 
     LoggerService.log(
@@ -183,7 +179,7 @@ const updateEstatusSiremed = async (req, res) => {
 
     res.json({ success: true, message: 'Estatus actualizado.' });
   } catch (error) {
-    res.status(500).json({ error: 'Error al actualizar estatus' });
+    return responderErrorExpediente(res, error, 'No se pudo actualizar el estatus.', 'error');
   }
 };
 
@@ -261,12 +257,8 @@ const deleteExpediente = async (req, res) => {
 // Agregar un nuevo seguimiento cronológico e historial
 const addSeguimiento = async (req, res) => {
   const { id } = req.params;
-  const { nota } = req.body;
-
   try {
-    if (!nota || nota.trim() === '') {
-      return res.status(400).json({ ok: false, message: 'La nota de seguimiento no puede estar vacía.' });
-    }
+    const { nota } = validarSeguimiento(req.body);
 
     // Validar si existe el expediente base
     const exists = await Atendido.getById(id);
@@ -294,8 +286,7 @@ const addSeguimiento = async (req, res) => {
       id: seguimientoId 
     });
   } catch (error) {
-    console.error("Error en addSeguimiento:", error);
-    res.status(500).json({ ok: false, message: error.message });
+    return responderErrorExpediente(res, error, 'No se pudo guardar el seguimiento.');
   }
 };
 
@@ -330,14 +321,14 @@ const getRepresentante = async (req, res) => {
     
     res.status(200).json(representante);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    return responderErrorExpediente(res, error, 'No se pudo consultar al representante.', 'error');
   }
 }
 
 const addRepresentante = async (req, res) => {
   try {
     const { id } = req.params;
-    const data = req.body;
+    const data = validarRepresentante(req.body, true);
     
     const nuevoRepresentante = await Atendido.addRepresentante(id, data);
     res.status(201).json({ 
@@ -345,18 +336,14 @@ const addRepresentante = async (req, res) => {
       representante: nuevoRepresentante 
     });
   } catch (error) {
-    // Manejar específicamente el error de duplicidad
-    if (error.message.includes('ya cuenta con un representante')) {
-      return res.status(400).json({ error: error.message });
-    }
-    res.status(500).json({ error: error.message });
+    return responderErrorExpediente(res, error, 'No se pudo agregar al representante.', 'error');
   }
 }
 
 const updateRepresentante = async (req, res) => {
   try {
     const { id } = req.params;
-    const data = req.body;
+    const data = validarRepresentante(req.body);
     
     const representanteActualizado = await Atendido.updateRepresentante(id, data);
     res.status(200).json({ 
@@ -364,7 +351,7 @@ const updateRepresentante = async (req, res) => {
       representante: representanteActualizado 
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    return responderErrorExpediente(res, error, 'No se pudo actualizar al representante.', 'error');
   }
 }
 
@@ -372,7 +359,7 @@ const updateRepresentante = async (req, res) => {
 const addDatosDocs = async (req, res) => {
   try {
     const { id } = req.params;
-    const datosDocs = req.body;
+    const datosDocs = validarDocumentos(req.body);
     
     const resultado = await Atendido.addDatosDocs(id, datosDocs);
     
@@ -382,9 +369,7 @@ const addDatosDocs = async (req, res) => {
       data: resultado
     });
   } catch (error) {
-    console.error("Error en addDatosDocs:", error);
-    // Usamos 400 por si el error es la validación de que ya existe
-    res.status(400).json({ ok: false, message: error.message });
+    return responderErrorExpediente(res, error, 'No se pudieron agregar los datos del documento.');
   }
 };
 
@@ -392,7 +377,7 @@ const addDatosDocs = async (req, res) => {
 const updateDatosDocs = async (req, res) => {
   try {
     const { id } = req.params;
-    const datosDocs = req.body;
+    const datosDocs = validarDocumentos(req.body);
     
     const resultado = await Atendido.updateDatosDocs(id, datosDocs);
 
@@ -402,8 +387,7 @@ const updateDatosDocs = async (req, res) => {
       data: resultado
     });
   } catch (error) {
-    console.error("Error en updateDatosDocs:", error);
-    res.status(500).json({ ok: false, message: error.message });
+    return responderErrorExpediente(res, error, 'No se pudieron actualizar los datos del documento.');
   }
 };
 

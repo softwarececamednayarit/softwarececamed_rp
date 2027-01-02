@@ -106,7 +106,8 @@ export const GestionTable = ({ onViewDetails }) => {
         setData(response.data);
       }
     } catch (error) {
-      console.error("Error cargando tabla gestión", error);
+      setData([]);
+      toast.error(error.response?.data?.message || 'No se pudo cargar Registro Clásico.');
     } finally {
       setLoading(false);
     }
@@ -217,7 +218,6 @@ export const GestionTable = ({ onViewDetails }) => {
     setEditForm({
       domicilio: row.domicilio || '', 
       ocupacion: row.cargo_ocupacion || row.ocupacion || '', 
-      representante: row.representante || '',
       prestador_nombre: row.prestador_nombre || '',
       observaciones_servicio: row.observaciones_servicio || '',
       diagnostico: row.diagnostico || '', 
@@ -356,7 +356,7 @@ export const GestionTable = ({ onViewDetails }) => {
       toast.success("Registro actualizado correctamente");
     } catch (error) {
       console.error(error);
-      toast.error("❌ Error al guardar gestión. Verifique la conexión.");
+      toast.error(error.response?.data?.error || "No se pudo guardar el registro.");
     } finally {
       setSaving(false);
     }
@@ -668,14 +668,7 @@ export const GestionTable = ({ onViewDetails }) => {
                               </label>
                             </div>
                             
-                            {/* FIX 1: Evitar que el input truene si el estado guarda un objeto */}
-                            <input 
-                              name="representante" 
-                              value={typeof editForm.representante === 'object' ? (editForm.representante?.nombre_completo || '') : (editForm.representante || '')} 
-                              onChange={handleChange} 
-                              className="w-full p-1.5 border border-indigo-200 rounded text-xs" 
-                              placeholder="Representante" 
-                            />
+                            <p className="text-[10px] text-slate-500">Edita al representante desde el detalle.</p>
                           </td>
                       ) : (
                           <td className="p-4 align-top">

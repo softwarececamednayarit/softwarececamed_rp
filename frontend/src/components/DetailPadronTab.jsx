@@ -183,8 +183,7 @@ export const DetailPadronTab = ({
                     </label>
                 </div>
                 <div className="space-y-1">
-                     <label className="text-xs font-bold text-slate-700 ml-1">Representante</label>
-                     <input type="text" name="representante" value={padronForm.representante} onChange={handleInputChange} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all" />
+                     <p className="text-xs text-slate-500">Edita al representante en la pestaña Representante Legal.</p>
                 </div>
                 <div className="md:col-span-2 space-y-1">
                      <label className="text-xs font-bold text-slate-700 ml-1">Observaciones del Servicio</label>

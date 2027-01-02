@@ -59,7 +59,7 @@ export const Padron = () => {
 
     } catch (error) {
       console.error("Error reporte:", error);
-      toast.error("Hubo un problema al generar el archivo. Intenta de nuevo.");
+      toast.error(error.response?.data?.message || 'No se pudo confirmar la exportación. Consulta la hoja antes de reintentar.');
     } finally {
       setIsSyncing(false);
     }

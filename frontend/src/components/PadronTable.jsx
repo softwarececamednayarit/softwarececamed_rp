@@ -24,9 +24,15 @@ export const PadronTable = ({ onViewDetails, anio }) => {
   // --- CARGA ---
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true);
+    setEditingId(null);
     AtendidosService.getPadronReport({ anio }, controller.signal)
       .then(response => { if (!controller.signal.aborted) setData(response.data || []); })
-      .catch(() => { if (!controller.signal.aborted) toast.error('No se pudo cargar el Padrón.'); })
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        setData([]);
+        toast.error(error.response?.data?.message || 'No se pudo cargar el Padrón.');
+      })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [anio]);
@@ -100,7 +106,7 @@ export const PadronTable = ({ onViewDetails, anio }) => {
       setEditingId(null);
     } catch (error) {
       console.error(error);
-      toast.error("error al guardar");
+      toast.error(error.response?.data?.error || "No se pudo guardar el registro.");
     } finally {
       setSaving(false);
     }

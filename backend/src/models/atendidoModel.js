@@ -1,4 +1,6 @@
 const db = require('../../config/firebase');
+const ExpedienteError = require('../utils/expedienteError');
+const { camposDetalle } = require('../utils/validarExpediente');
 
 /**
  * Modelo `AtendidoModel` - capa sobre Firestore para `atendidos` y
@@ -48,7 +50,7 @@ class AtendidoModel {
     try {
       const doc = await db.collection('atendidos').doc(id).get();
       if (!doc.exists) return null;
-      return { id: doc.id, ...doc.data() };
+      return { ...doc.data(), id: doc.id };
     } catch (error) {
       throw new Error('Error en AtendidoModel.getById: ' + error.message);
     }
@@ -70,27 +72,39 @@ class AtendidoModel {
     }
   }
 
-  // Obtener detalle por ID. Devuelve objeto o {}.
-  static async getDetalleById(id) {
+  // null indica que el documento aún no existe; {} representa un detalle vacío.
+  static async getDetalleById(id, transaction) {
     try {
-      const doc = await db.collection('expedientes_detalle').doc(id).get();
-      return doc.exists ? doc.data() : {};
-    } catch (error) {
-      console.error("Error obteniendo detalle:", error);
-      return {};
+      const ref = db.collection('expedientes_detalle').doc(id);
+      const doc = await (transaction ? transaction.get(ref) : ref.get());
+      return doc.exists ? doc.data() : null;
+    } catch (cause) {
+      throw new ExpedienteError(503, 'DETALLE_NO_DISPONIBLE',
+        'No se pudo consultar el detalle del expediente. Intenta de nuevo.', { cause });
     }
   }
 
-  // Guardar/merge de detalle por ID (merge: true)
-  static async saveDetalle(id, data) {
-    Object.keys(data).forEach(key => data[key] === undefined && delete data[key]);
-    data.fecha_ultima_actualizacion = new Date();
-
-    return db.collection('expedientes_detalle').doc(id).set(data, { merge: true });
+  static async escribirDetalle(id, prepararCambios) {
+    return db.runTransaction(async transaction => {
+      const base = await transaction.get(db.collection('atendidos').doc(id));
+      if (!base.exists) {
+        throw new ExpedienteError(404, 'EXPEDIENTE_NO_ENCONTRADO', 'El expediente no existe.');
+      }
+      const detalle = await this.getDetalleById(id, transaction);
+      const cambios = prepararCambios(detalle);
+      transaction.set(db.collection('expedientes_detalle').doc(id), cambios, { merge: true });
+    });
   }
 
-  // Unifica base + detalle y normaliza campos para el frontend/reportes
-  static mergeData(baseItem, detalleData) {
+  static async saveDetalle(id, data) {
+    await this.escribirDetalle(id, () => ({ ...data, fecha_ultima_actualizacion: new Date() }));
+  }
+
+  // Solo los campos pertenecientes al detalle pueden superponerse a los datos originales.
+  static mergeData(baseItem, detalle) {
+    const detalleData = Object.fromEntries(
+      Object.entries(detalle ?? {}).filter(([campo]) => camposDetalle.has(campo))
+    );
     let fechaLimpia = '';
     if (baseItem.fecha_recepcion) {
       fechaLimpia = (typeof baseItem.fecha_recepcion.toDate === 'function')
@@ -110,9 +124,9 @@ class AtendidoModel {
       : (baseItem.domicilio || baseItem.domicilio_ciudadano || '');
 
     return {
-      id: baseItem.id,
       ...baseItem,
       ...detalleData,
+      id: baseItem.id,
       fecha_recepcion: fechaLimpia,
       fecha_beneficio: fechaLimpia,
       edad: edadLimpia,
@@ -130,7 +144,8 @@ class AtendidoModel {
     const base = await this.getById(id);
     if (!base) return null;
     const detalle = await this.getDetalleById(id);
-    return this.mergeData(base, detalle);
+    const estadoDetalle = detalle === null ? 'inexistente' : Object.keys(detalle).length ? 'disponible' : 'vacio';
+    return { data: this.mergeData(base, detalle), estadoDetalle };
   }
 
   // Obtener lista unificada (usa búsqueda por nombre o filtros)
@@ -208,81 +223,36 @@ class AtendidoModel {
     }
   }
 
-  // Consultar el representante de un expediente
+  // La consulta del representante comparte el mismo tratamiento de fallos de detalle.
   static async getRepresentante(id) {
-    try {
-      const doc = await db.collection('expedientes_detalle').doc(id).get();
-      if (!doc.exists) return null;
-      
-      const data = doc.data();
-      return data.representante || null; // Devuelve el map si existe, o null
-    } catch (error) {
-      throw new Error('Error en AtendidoModel.getRepresentante: ' + error.message);
-    }
+    const detalle = await this.getDetalleById(id);
+    return detalle?.representante || null;
   }
 
-  // Agregar representante (verifica si ya existe uno antes de agregarlo)
-  static async addRepresentante(id, data) {
-    try {
-      const docRef = db.collection('expedientes_detalle').doc(id);
-      const doc = await docRef.get();
-
-      // Si el documento existe y ya tiene el mapa "representante"
-      if (doc.exists && doc.data().representante) {
-        throw new Error('Este expediente ya cuenta con un representante registrado.');
+  static async guardarSeccionDetalle(id, seccion, data, alta) {
+    await this.escribirDetalle(id, detalle => {
+      if (alta && detalle?.[seccion]) {
+        throw new ExpedienteError(400, 'DETALLE_YA_REGISTRADO', 'El expediente ya contiene datos de esta sección.');
       }
-
-      // Se usa merge: true para inyectar el mapa sin sobreescribir el resto del documento
-      await docRef.set({ representante: data }, { merge: true });
-      return data;
-    } catch (error) {
-      throw new Error('Error en AtendidoModel.addRepresentante: ' + error.message);
-    }
+      return { [seccion]: data };
+    });
+    return data;
   }
 
-  // Actualizar representante (reemplaza los datos del map actual)
-  static async updateRepresentante(id, data) {
-    try {
-      const docRef = db.collection('expedientes_detalle').doc(id);
-      
-      // Firestore reemplazará el mapa "representante" con el nuevo objeto "data"
-      await docRef.set({ representante: data }, { merge: true });
-      return data;
-    } catch (error) {
-      throw new Error('Error en AtendidoModel.updateRepresentante: ' + error.message);
-    }
+  static addRepresentante(id, data) {
+    return this.guardarSeccionDetalle(id, 'representante', data, true);
   }
 
-  // Agregar datos de documentos (verifica si ya existen antes de agregarlos)
-  static async addDatosDocs(id, data) {
-    try {
-      const docRef = db.collection('expedientes_detalle').doc(id);
-      const doc = await docRef.get();
-
-      // Si el documento existe y ya tiene el mapa "datos_docs"
-      if (doc.exists && doc.data().datos_docs) {
-        throw new Error('Este expediente ya cuenta con datos de documentos registrados.');
-      }
-
-      // Se usa merge: true para inyectar el mapa sin sobreescribir el resto del documento
-      await docRef.set({ datos_docs: data }, { merge: true });
-      return data;
-    } catch (error) {
-      throw new Error('Error en AtendidoModel.addDatosDocs: ' + error.message);
-    }
+  static updateRepresentante(id, data) {
+    return this.guardarSeccionDetalle(id, 'representante', data, false);
   }
 
-  // Actualizar datos de documentos (reemplaza los datos del map actual)
-  static async updateDatosDocs(id, data) {
-    try {
-      const docRef = db.collection('expedientes_detalle').doc(id);
-      
-      // Firestore reemplazará el mapa "datos_docs" con el nuevo objeto "data"
-      await docRef.set({ datos_docs: data }, { merge: true });
-      return data;
-    } catch (error) {
-      throw new Error('Error en AtendidoModel.updateDatosDocs: ' + error.message);
-    }
+  static addDatosDocs(id, data) {
+    return this.guardarSeccionDetalle(id, 'datos_docs', data, true);
+  }
+
+  static updateDatosDocs(id, data) {
+    return this.guardarSeccionDetalle(id, 'datos_docs', data, false);
   }
 
 }
