@@ -73,7 +73,7 @@ const Archivos = () => {
       }
     } catch (error) {
       console.error("Error generando reporte:", error);
-      toast.error(error.response?.data?.error || "Fallo al conectar con el servidor", { id: toastId });
+      toast.error(error.response?.data?.error || 'No se pudo confirmar la exportación. Consulta la hoja antes de reintentar.', { id: toastId });
     } finally {
       setIsGeneratingReport(false);
     }

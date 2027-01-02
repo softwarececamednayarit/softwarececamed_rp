@@ -49,7 +49,7 @@ export const Padron = () => {
         window.open(resultado.url, '_blank');
         
         // Toast de éxito con icono verde
-        toast.success(`¡Reporte Generado! Se exportaron ${resultado.total || 'todos los'} registros.`);
+        toast.success(`¡Reporte generado! Se exportaron ${resultado.processed_count} registros.`);
         
         setRefreshKey(prev => prev + 1); 
       } else {
@@ -59,7 +59,7 @@ export const Padron = () => {
 
     } catch (error) {
       console.error("Error reporte:", error);
-      toast.error("Hubo un problema al generar el archivo. Intenta de nuevo.");
+      toast.error(error.response?.data?.message || 'No se pudo confirmar la exportación. Consulta la hoja antes de reintentar.');
     } finally {
       setIsSyncing(false);
     }

@@ -4,7 +4,7 @@ const { google } = require('googleapis');
  * Servicio `googleSheetsService`
  * Helpers para generar/actualizar Google Sheets usados por el backend
  * - Agenda (append)
- * - Padrón (limpiar y pegar por trimestres)
+ * - Padrón (reemplazar por trimestres)
  * - Registro clásico (formato visual)
  * Requiere `FIREBASE_CREDENTIALS` en el entorno (JSON stringificado).
  */
@@ -33,6 +33,41 @@ const SPREADSHEET_AGENDA_ID = process.env.GOOGLE_SHEET_ID;
 const SPREADSHEET_PADRON_ID = process.env.GOOGLE_SHEET_PADRON_ID;
 const SPREADSHEET_CLASICO_ID = process.env.GOOGLE_SHEET_CLASICO_ID;
 const SPREADSHEET_ARCHIVOS_ID = process.env.GOOGLE_SHEET_ARCHIVOS_ID;
+
+// Un solo batch reemplaza las filas y borra el sobrante de todas las pestañas.
+// USER_ENTERED conserva la interpretación de fechas, números y fórmulas.
+async function reemplazarReporte(spreadsheetId, lotes, { primeraFila, ultimaFila, columnas }) {
+  const { data } = await sheets.spreadsheets.get({
+    spreadsheetId,
+    fields: 'sheets(properties(title,gridProperties(rowCount,columnCount)))'
+  });
+  const pestañas = new Map(data.sheets.map(({ properties }) => [properties.title, properties.gridProperties]));
+  const rangos = [];
+
+  for (const [nombre, filas] of Object.entries(lotes)) {
+    const tamaño = pestañas.get(nombre);
+    if (!tamaño) throw new Error(`Falta la pestaña de destino: ${nombre}`);
+
+    // Acotar el borrado al tamaño real de la hoja, igual que values.clear.
+    const filasDelRango = Math.min(ultimaFila, tamaño.rowCount) - primeraFila + 1;
+    const filasSobrantes = Math.max(0, filasDelRango - filas.length);
+    const filaVacia = Array(Math.min(columnas, tamaño.columnCount)).fill('');
+    const values = [...filas, ...Array(filasSobrantes).fill(filaVacia)];
+    if (values.length > 0) rangos.push({ range: `'${nombre}'!A${primeraFila}`, values });
+  }
+
+  if (rangos.length > 0) {
+    await sheets.spreadsheets.values.batchUpdate({
+      spreadsheetId,
+      requestBody: { valueInputOption: 'USER_ENTERED', data: rangos }
+    });
+  }
+}
+
+function errorReporte(nombre, error) {
+  console.error(`No se confirmó la exportación de ${nombre} en Sheets.`, error.response?.status ?? error.code ?? '');
+  return new Error(`No se pudo confirmar la actualización de ${nombre} en Google Sheets. Consulta la hoja antes de reintentar.`);
+}
 
 // Helpers de formato
 const formatoTitulo = (texto) => {
@@ -118,7 +153,7 @@ exports.agregarAAgenda = async (datos) => {
   }
 };
 
-// Padrón: limpia y escribe registros clasificados por trimestres
+// Padrón: reemplaza los registros clasificados por trimestres
 exports.generarReporteCompleto = async (listaDatos) => {
   try {
     console.log(`📄 Iniciando reporte Padrón en hoja existente con ${listaDatos.length} registros...`);
@@ -175,44 +210,9 @@ exports.generarReporteCompleto = async (listaDatos) => {
       }
     });
 
-    // Ejecutar limpieza y escritura por cada hoja
-    const promesas = Object.keys(lotes).map(async (nombreHoja) => {
-      const filasNuevas = lotes[nombreHoja];
-
-      // OJO: Agregamos comillas simples '' alrededor del nombre de la hoja
-      // Esto es vital cuando el nombre tiene espacios (ej: '1er trimestre'!A12)
-      const rango = `'${nombreHoja}'!A12`; 
-      const rangoLimpieza = `'${nombreHoja}'!A12:P2000`;
-
-      // A. Limpiar rango objetivo
-      try {
-        await sheets.spreadsheets.values.clear({
-          spreadsheetId: SPREADSHEET_PADRON_ID,
-          range: rangoLimpieza, 
-        });
-      } catch (e) {
-        // Imprimimos el error real para depurar
-        console.warn(`⚠️ Aviso: No se pudo limpiar la hoja "${nombreHoja}". Detalles:`, e.message);
-        return; // Si no encuentra la hoja, saltamos al siguiente trimestre
-      }
-
-      // B. Escribir datos nuevos (si existen)
-      if (filasNuevas.length > 0) {
-        try {
-          await sheets.spreadsheets.values.update({
-            spreadsheetId: SPREADSHEET_PADRON_ID,
-            range: rango, 
-            valueInputOption: 'USER_ENTERED',
-            resource: { values: filasNuevas },
-          });
-          console.log(`✅ ${nombreHoja}: ${filasNuevas.length} registros escritos.`);
-        } catch (writeError) {
-          console.error(`❌ Error escribiendo en "${nombreHoja}":`, writeError.message);
-        }
-      }
+    await reemplazarReporte(SPREADSHEET_PADRON_ID, lotes, {
+      primeraFila: 12, ultimaFila: 2000, columnas: 16
     });
-
-    await Promise.all(promesas);
 
     const webLink = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_PADRON_ID}/edit`;
 
@@ -223,8 +223,7 @@ exports.generarReporteCompleto = async (listaDatos) => {
     };
 
   } catch (error) {
-    console.error("❌ Error CRÍTICO actualizando Padrón:", error);
-    throw new Error("Falló la actualización del archivo Excel. Revisa los logs del servidor.");
+    throw errorReporte('Padrón', error);
   }
 };
 
@@ -312,25 +311,9 @@ exports.generarReporteClasico = async (listaDatos) => {
       ];
     });
 
-    // Escritura en Google Sheets (se mantiene igual)
-    const NOMBRE_HOJA = 'Datos';
-    try {
-      await sheets.spreadsheets.values.clear({
-        spreadsheetId: SPREADSHEET_CLASICO_ID,
-        range: `${NOMBRE_HOJA}!A2:V10000`,
-      });
-    } catch (e) {
-      console.warn('Aviso: No se pudo limpiar la hoja o es la primera vez.');
-    }
-
-    if (filas.length > 0) {
-      await sheets.spreadsheets.values.update({
-        spreadsheetId: SPREADSHEET_CLASICO_ID,
-        range: `${NOMBRE_HOJA}!A2`,
-        valueInputOption: 'USER_ENTERED',
-        resource: { values: filas },
-      });
-    }
+    await reemplazarReporte(SPREADSHEET_CLASICO_ID, { Datos: filas }, {
+      primeraFila: 2, ultimaFila: 10000, columnas: 22
+    });
 
     return { 
         success: true, 
@@ -340,8 +323,7 @@ exports.generarReporteClasico = async (listaDatos) => {
     };
 
   } catch (error) {
-    console.error("❌ Error en Registro Clásico:", error.message); 
-    throw new Error("Falló la generación del Registro Clásico.");
+    throw errorReporte('Registro Clásico', error);
   }
 };
 
@@ -426,55 +408,19 @@ exports.generarReporteArchivos = async (listaDatos) => {
       }
     });
 
-    // 4. Ejecutar la limpieza y la escritura en cada pestaña
-    const promesas = Object.keys(lotes).map(async (nombreHoja) => {
-      const filasNuevas = lotes[nombreHoja];
-
-      // La estructura establecida inicia en la fila 9 (A9 hasta la columna N)
-      const rangoInicio = `'${nombreHoja}'!A9`; 
-      const rangoLimpieza = `'${nombreHoja}'!A9:N5000`;
-
-      // A. Limpiar el rango de datos anterior de la fila 9 en adelante
-      try {
-        await sheets.spreadsheets.values.clear({
-          spreadsheetId: SPREADSHEET_ARCHIVOS_ID,
-          range: rangoLimpieza, 
-        });
-      } catch (e) {
-        console.warn(`⚠️ Aviso: No se pudo limpiar la hoja "${nombreHoja}". Detalles:`, e.message);
-        return; 
-      }
-
-      // B. Escribir los registros nuevos procesados
-      if (filasNuevas.length > 0) {
-        try {
-          await sheets.spreadsheets.values.update({
-            spreadsheetId: SPREADSHEET_ARCHIVOS_ID,
-            range: rangoInicio, 
-            valueInputOption: 'USER_ENTERED', // Vital para que reconozca la fórmula =HYPERLINK
-            resource: { values: filasNuevas },
-          });
-          console.log(`✅ ${nombreHoja}: ${filasNuevas.length} registros escritos desde la fila 9.`);
-        } catch (writeError) {
-          console.error(`❌ Error escribiendo en "${nombreHoja}":`, writeError.message);
-        }
-      } else {
-        console.log(`ℹ️ ${nombreHoja}: No se encontraron registros para escribir.`);
-      }
+    await reemplazarReporte(SPREADSHEET_ARCHIVOS_ID, lotes, {
+      primeraFila: 9, ultimaFila: 5000, columnas: 14
     });
-
-    await Promise.all(promesas);
 
     const webLink = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ARCHIVOS_ID}/edit`;
 
     return { 
         success: true, 
         url: webLink,
-        count: listaDatos.length 
+        count: Object.values(lotes).reduce((total, filas) => total + filas.length, 0)
     };
 
   } catch (error) {
-    console.error("❌ Error CRÍTICO actualizando el reporte de archivos:", error);
-    throw new Error("Falló la actualización del archivo de control. Revisa los logs del servidor.");
+    throw errorReporte('Archivos', error);
   }
 };
