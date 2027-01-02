@@ -5,57 +5,21 @@ const LoggerService = require('../services/loggerService');
 const NotificacionModel = require('../models/notificationModel');
 const User = require('../models/userModel'); // <-- Importamos el modelo de usuario para obtener nombres
 const sheetsService = require('../services/googleSheetsService');
+const { cargarArchivo } = require('../services/archivoUploadService');
 
 exports.subirArchivo = async (req, res) => {
   try {
-    if (!req.file) {
-      return res.status(400).json({ error: 'Falta el archivo PDF' });
-    }
-
-    const mainFolderId = process.env.DRIVE_MAIN_FOLDER_ID;
-    const puesto = req.user.role || 'General';
-    const nombreAutor = req.user.nombre || req.user.email || 'Usuario Desconocido';
-
-    // 1. Gestión en Google Drive (Service)
-    const folderId = await driveService.getOrCreateFolder(puesto, mainFolderId);
-    const driveFile = await driveService.uploadFile(req.file, folderId);
-
-    // 2. Persistencia en base de datos (Modelo)
-    const resultado = await ArchivoModel.crearYGuardar(req.body, req.file, driveFile, req.user);
-
-    // 3. Historial del Archivo (Creación)
-    await ArchivoModel.agregarHistorial(
-      resultado.id, 
-      'CREACION', 
-      `Archivo subido al sistema por ${nombreAutor}`, 
-      req.user.id
-    );
-
-    // 4. Registro en Bitácora General
-    LoggerService.log(
-      req.user, 
-      'SUBIDA', 
-      'ARCHIVOS', 
-      `Subió el oficio ${req.body.noOficio || 'S/N'} al repositorio de ${puesto}`, 
-      { 
-        archivo_id: resultado.id, 
-        drive_id: driveFile.id,
-        hash: req.body.hash 
-      }
-    );
-
-    res.json({ 
-      success: true, 
-      id: resultado.id,
-      driveUrl: driveFile.webViewLink 
-    });
-
+    if (!req.file) return res.status(400).json({ error: 'Falta el archivo PDF' });
+    const { id } = await cargarArchivo(req.body, req.file, req.user);
+    return res.json({ success: true, id });
   } catch (error) {
-    if (error.code === 'PUBLIC_UPLOAD_FOLDER') {
-      return res.status(409).json({ error: error.message });
+    if (error.status === 400 || error.status === 409 || error.code === 'UPLOAD_FOLDER_UNSAFE') {
+      return res.status(error.code === 'UPLOAD_FOLDER_UNSAFE' ? 409 : error.status).json({ error: error.message });
     }
-    console.error("Error en subirArchivo:", error);
-    res.status(500).json({ error: error.message });
+    console.error('No se pudo confirmar la carga del archivo:', error.code ?? '');
+    return res.status(503).json({
+      error: 'No se pudo confirmar la carga. Reintenta con el mismo PDF y los mismos datos para continuar.',
+    });
   }
 };
 

@@ -1,16 +1,13 @@
 const db = require('../../config/firebase');
+const LoggerService = require('../services/loggerService');
+
+const archivoRef = id => db.collection('archivos').doc(id);
 
 const ArchivoModel = {
-  /**
-   * Guarda un nuevo registro de archivo en Firestore
-   */
-  crearYGuardar: async (data, file, driveFile, user) => {
-    const nuevoArchivo = {
-      // Identificadores de Drive
-      driveId: driveFile.id,
-      url: driveFile.webViewLink,
+  datosCarga: (data, file, hash) => {
+    return {
       nombreOriginal: file.originalname,
-      hash: data.hash,
+      hash,
       size: file.size,
 
       // Información del Oficio
@@ -32,19 +29,55 @@ const ArchivoModel = {
       estatusActual: data.estatusActual || '',
       porcentajeAvance: data.porcentajeAvance !== undefined ? Number(data.porcentajeAvance) : 0,
 
-      // Trazabilidad
-      propietarioRol: user.role || 'General',
-      propietarioId: user.id,
-      fechaRegistroSistema: new Date().toISOString(),
-      
-      // Estado y Seguridad
-      permisos: [user.id || 'General'],
-      estado: 'activo' 
     };
-
-    const docRef = await db.collection('archivos').add(nuevoArchivo);
-    return { id: docRef.id, ...nuevoArchivo };
   },
+
+  reservarCarpeta: (id, driveId) => db.runTransaction(async tx => {
+    const ref = db.collection('carpetas_carga_drive').doc(id);
+    const doc = await tx.get(ref);
+    if (doc.exists) return doc.data().driveId;
+    tx.set(ref, { driveId });
+    return driveId;
+  }),
+
+  reservarCarga: (id, registro, bloqueadaId) => db.runTransaction(async tx => {
+    const ref = archivoRef(id);
+    const doc = await tx.get(ref);
+    const actual = doc.data();
+    if (actual && !(actual.estado === 'carga_bloqueada' && actual.driveId === bloqueadaId)) return actual;
+    tx.set(ref, registro);
+    return registro;
+  }),
+
+  bloquearCarga: (id, driveId) => db.runTransaction(async tx => {
+    const ref = archivoRef(id);
+    const doc = await tx.get(ref);
+    const actual = doc.data();
+    if (actual?.driveId !== driveId || actual.estado !== 'carga_pendiente') return false;
+    tx.update(ref, { estado: 'carga_bloqueada' });
+    return true;
+  }),
+
+  finalizarCarga: (id, driveId, user) => db.runTransaction(async tx => {
+    const ref = archivoRef(id);
+    const actual = (await tx.get(ref)).data();
+    if (actual?.driveId !== driveId || !['activo', 'carga_pendiente'].includes(actual.estado)) return false;
+    if (actual.estado === 'activo') return true;
+    const entrada = LoggerService.crearEntrada(
+      user, 'SUBIDA', 'ARCHIVOS',
+      `Subió el oficio ${actual.noOficio} al repositorio de ${actual.propietarioRol}`,
+      { archivo_id: id, drive_id: driveId, hash: actual.hash }
+    );
+    tx.update(ref, { estado: 'activo' });
+    tx.set(ref.collection('historial').doc('creacion'), {
+      accion: 'CREACION',
+      descripcion: `Archivo subido al sistema por ${entrada.usuario_nombre}`,
+      usuarioId: user.id,
+      fecha: entrada.fecha,
+    });
+    tx.set(db.collection('bitacora').doc(`subida_${id}`), entrada);
+    return true;
+  }),
 
   obtenerTodos: async () => {
     const snapshot = await db.collection('archivos').where('estado', '==', 'activo').orderBy('fechaRegistroSistema', 'desc').get();

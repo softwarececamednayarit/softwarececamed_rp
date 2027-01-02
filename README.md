@@ -71,6 +71,12 @@ npm run dev
 - Backend: desplegar en plataforma Node-compatible (Render, Heroku, Azure, DigitalOcean, VPS). Configurar variables de entorno en la plataforma.
 - Frontend: construir con `npm run build` y servir en Netlify, Vercel o servidor estático.
 
+## Cargas privadas en Drive
+
+- `DRIVE_MAIN_FOLDER_ID` debe identificar una carpeta institucional. La API verifica esa carpeta, la carpeta de destino y sus antecesoras. La cuenta OAuth de Drive tiene acceso por defecto. Si hay usuarios individuales autorizados, configura sus correos separados por comas en `DRIVE_UPLOAD_ALLOWED_USERS`. Los permisos de grupo, dominio y acceso público bloquean las cargas.
+- Configura `SACRE_PUBLIC_URL` con la URL HTTPS del frontend para que los reportes incluyan enlaces de SACRE para los PDF nuevos. Las exportaciones conservan los enlaces de los registros históricos.
+- Si falla una carga, reintenta con la misma cuenta, el mismo PDF y los mismos datos. SACRE mantiene un registro con estado `carga_pendiente` mientras no pueda confirmar la publicación. Los listados y reportes usan solo archivos activos. La publicación confirma el expediente, su historial de creación y su entrada en bitácora en una sola transacción.
+
 ## Testing y calidad
 - Ejecutar `npm run lint` en `frontend`.
 - Recomendado: añadir tests con Jest + React Testing Library (frontend) y Jest + supertest (backend).

@@ -8,8 +8,17 @@ import { toast } from 'react-hot-toast';
 import UploadModal from '../components/UploadModal'; 
 import FileTable from '../components/FileTable';
 import archivosService from '../services/archivosService';
+import { useSearchParams } from 'react-router-dom';
+import PdfPreview from '../components/PdfPreview';
 
 const Archivos = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const idPdf = searchParams.get('pdf');
+  const cerrarPdf = () => {
+    const params = new URLSearchParams(searchParams);
+    params.delete('pdf');
+    setSearchParams(params, { replace: true });
+  };
   const [loading, setLoading] = useState(true);
   const [isGeneratingReport, setIsGeneratingReport] = useState(false); // <-- Nuevo estado para el reporte
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
@@ -220,6 +229,8 @@ const Archivos = () => {
         </div>
         <div className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">SACRE v1.0 • CECAMED NAYARIT</div>
       </footer>
+
+      {idPdf && <PdfPreview key={idPdf} file={{ id: idPdf }} onClose={cerrarPdf} />}
 
       <AnimatePresence>
         {isUploadModalOpen && (

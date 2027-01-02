@@ -34,6 +34,19 @@ const SPREADSHEET_PADRON_ID = process.env.GOOGLE_SHEET_PADRON_ID;
 const SPREADSHEET_CLASICO_ID = process.env.GOOGLE_SHEET_CLASICO_ID;
 const SPREADSHEET_ARCHIVOS_ID = process.env.GOOGLE_SHEET_ARCHIVOS_ID;
 
+function enlaceReporteArchivo(archivo) {
+  if (!archivo.esCargaPrivada) return archivo.url || '';
+  try {
+    const url = new URL('/archivos', process.env.SACRE_PUBLIC_URL);
+    if (url.protocol !== 'https:' || url.username || url.password) return '';
+    url.searchParams.set('pdf', archivo.id);
+    return url.href;
+  } catch {
+    // Los PDF privados no tienen un enlace de Drive como alternativa.
+    return '';
+  }
+}
+
 // Helpers de formato
 const formatoTitulo = (texto) => {
   if (!texto) return '';
@@ -403,6 +416,7 @@ exports.generarReporteArchivos = async (listaDatos) => {
       // Si cumple con alguna de las hojas mapeadas, se construye la fila
       if (hojaDestino && lotes[hojaDestino]) {
         const consecutivo = contadores[hojaDestino]++;
+        const enlace = enlaceReporteArchivo(dato);
         
         // Mapeo de columnas de la A a la N
         const fila = [
@@ -416,7 +430,7 @@ exports.generarReporteArchivos = async (listaDatos) => {
           dato.asunto || '',                           // Columna H: asunto
           dato.dirigidoA || '',                        // Columna I: dirigidoA
           dato.quienRecibe || '',                      // Columna J: quienRecibe
-          dato.url ? `=HYPERLINK("${dato.url}", "OFICIO")` : '', // Columna K: Hipervínculo a la URL de la BD
+          enlace ? `=HYPERLINK("${enlace}", "OFICIO")` : '', // Columna K: enlace al oficio
           dato.estatusActual || '',                    // Columna L: estatusActual
           dato.porcentajeAvance || '',                 // Columna M: porcentajeAvance
           dato.observaciones || ''                     // Columna N: observaciones
