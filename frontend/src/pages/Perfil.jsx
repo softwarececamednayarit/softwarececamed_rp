@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { changePasswordRequest } from '../services/authService'; 
 import { Mail, Shield, Key, Clock, Fingerprint, X, Loader2, CheckCircle, AlertCircle, Eye, EyeOff, UserCog, User, Lock } from 'lucide-react';
 
-const Perfil = () => {
-  const { user } = useAuth();
+const Perfil = ({ obligatorio = false }) => {
+  const { user, changePassword, logout } = useAuth();
   
   // --- ESTADOS ---
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -50,11 +49,8 @@ const Perfil = () => {
     }
 
     try {
-      await changePasswordRequest(
-        user.email,
-        formData.currentPassword,
-        formData.newPassword
-      );
+      await changePassword(formData.currentPassword, formData.newPassword);
+      if (obligatorio) return;
 
       setStatus({ loading: false, error: '', success: '¡Contraseña actualizada correctamente!' });
       
@@ -72,7 +68,7 @@ const Perfil = () => {
 
   return (
     <div className="flex-1 overflow-y-auto bg-slate-50/50">
-      <div className="max-w-screen-2xl mx-auto px-6 md:px-12 py-10 md:py-16 space-y-8">
+      {!obligatorio && <div className="max-w-screen-2xl mx-auto px-6 md:px-12 py-10 md:py-16 space-y-8">
         
         {/* --- HEADER TIPO TARJETA --- */}
         <header className="bg-white p-6 md:p-8 rounded-[2rem] shadow-xl shadow-slate-200/60 border border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
@@ -191,21 +187,25 @@ const Perfil = () => {
 
             </div>
         </div>
-      </div>
+      </div>}
 
       {/* --- MODAL (Diseño Limpio) --- */}
-      {isModalOpen && (
+      {(obligatorio || isModalOpen) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white w-full max-w-md rounded-[2rem] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 border border-slate-100">
             
             <div className="px-8 py-6 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
                 <div>
-                    <h3 className="font-black text-xl text-slate-900">Seguridad</h3>
-                    <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Actualizar Credenciales</p>
+                    <h3 className="font-black text-xl text-slate-900">
+                        {obligatorio ? 'Cambio de contraseña obligatorio' : 'Seguridad'}
+                    </h3>
+                    <p className="text-xs text-slate-500 font-bold">
+                        {obligatorio ? 'Cambia tu contraseña para continuar en SACRE.' : 'Actualizar credenciales'}
+                    </p>
                 </div>
-                <button onClick={() => setIsModalOpen(false)} className="p-2 bg-white border border-slate-200 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-colors shadow-sm">
+                {!obligatorio && <button onClick={() => setIsModalOpen(false)} className="p-2 bg-white border border-slate-200 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-colors shadow-sm">
                     <X size={18} />
-                </button>
+                </button>}
             </div>
 
             <div className="p-8">
@@ -223,13 +223,15 @@ const Perfil = () => {
                 <form onSubmit={handleSubmit} className="space-y-5">
                     {['currentPassword', 'newPassword', 'confirmPassword'].map((field, idx) => (
                         <div key={field}>
-                            <label className="block text-xs font-bold text-slate-500 uppercase mb-1.5 ml-1">
+                            <label htmlFor={field} className="block text-xs font-bold text-slate-500 uppercase mb-1.5 ml-1">
                                 {idx === 0 ? 'Contraseña Actual' : idx === 1 ? 'Nueva Contraseña' : 'Confirmar Nueva'}
                             </label>
                             <div className="relative group">
                                 <input 
                                     type={showPassword[field.replace('Password', '') || 'current'] ? "text" : "password"} 
                                     name={field}
+                                    id={field}
+                                    autoComplete={idx === 0 ? 'current-password' : 'new-password'}
                                     value={formData[field]}
                                     onChange={handleChange}
                                     className="w-full pl-4 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all group-hover:border-slate-300"
@@ -244,7 +246,9 @@ const Perfil = () => {
                     ))}
                     
                     <div className="pt-4 flex gap-3">
-                        <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-3 text-slate-500 font-bold text-sm hover:bg-slate-50 rounded-xl transition-colors">Cancelar</button>
+                        <button type="button" onClick={obligatorio ? logout : () => setIsModalOpen(false)} disabled={status.loading} className="flex-1 py-3 text-slate-500 font-bold text-sm hover:bg-slate-50 rounded-xl transition-colors">
+                            {obligatorio ? 'Cerrar sesión' : 'Cancelar'}
+                        </button>
                         <button type="submit" disabled={status.loading || status.success} className="flex-[2] py-3 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 shadow-lg shadow-indigo-200 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed active:scale-95 transition-all">
                             {status.loading ? <Loader2 className="animate-spin" size={18} /> : 'Guardar Cambios'}
                         </button>

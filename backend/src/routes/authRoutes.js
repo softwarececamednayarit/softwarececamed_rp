@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { verifyToken, requirePermission } = require('../middleware/authMiddleware');
+const { verifySession, requireUpdatedPassword, requirePermission } = require('../middleware/authMiddleware');
 const authController = require('../controllers/authController');
 
 // Rutas públicas
@@ -8,11 +8,13 @@ router.post('/login', authController.login);
 router.post('/logout', authController.logout);
 
 // A partir de aquí todas las rutas requieren token válido
-router.use(verifyToken);
+router.use(verifySession);
 
 // Rutas de usuario (cualquier usuario autenticado)
 router.get('/me', authController.me);
 router.post('/change-password', authController.changePassword);
+
+router.use(requireUpdatedPassword);
 
 // Rutas de administración
 router.get('/directory', authController.getUserDirectory);

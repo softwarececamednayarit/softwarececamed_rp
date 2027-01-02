@@ -15,7 +15,11 @@ const cookieOptions = {
 };
 
 function setSession(res, user) {
-  const token = jwt.sign(user, secret, { algorithm: 'HS256', expiresIn: duration });
+  const token = jwt.sign(
+    { id: user.id, sessionVersion: user.sessionVersion },
+    secret,
+    { algorithm: 'HS256', expiresIn: duration }
+  );
   res.cookie(cookieName, token, { ...cookieOptions, maxAge: duration * 1000 });
 }
 

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
-import { getSessionRequest, loginRequest, logoutRequest } from '../services/authService';
+import { changePasswordRequest, getSessionRequest, loginRequest, logoutRequest } from '../services/authService';
+import { SESSION_REVALIDATE_EVENT } from '../services/axiosConfig';
 
 const AuthContext = createContext();
 
@@ -32,6 +33,30 @@ export const AuthProvider = ({ children }) => {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    let pending;
+    const revalidateSession = async () => {
+      if (pending) return;
+      const controller = new AbortController();
+      pending = controller;
+      try {
+        const updated = await getSessionRequest(controller.signal);
+        if (!controller.signal.aborted) {
+          setUser(current => current?.id === updated.id ? updated : current);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted && error.response?.status === 401) window.location.replace('/');
+      } finally {
+        pending = null;
+      }
+    };
+    window.addEventListener(SESSION_REVALIDATE_EVENT, revalidateSession);
+    return () => {
+      window.removeEventListener(SESSION_REVALIDATE_EVENT, revalidateSession);
+      pending?.abort();
+    };
+  }, []);
+
   const login = async (email, password) => {
     await loginRequest(email, password);
     try {
@@ -52,6 +77,11 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const changePassword = async (currentPassword, newPassword) => {
+    const { user: updated } = await changePasswordRequest(user.email, currentPassword, newPassword);
+    setUser(current => current?.id === updated.id ? updated : current);
+  };
+
   // hasRole: chequeo simple de roles (acepta string o array)
   const hasRole = (allowedRoles) => {
     if (!user) return false;
@@ -69,7 +99,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading, hasRole, hasPermission }}>
+    <AuthContext.Provider value={{ user, login, logout, changePassword, loading, hasRole, hasPermission }}>
       {!loading && children}
     </AuthContext.Provider>
   );

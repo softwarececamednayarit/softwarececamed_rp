@@ -3,6 +3,7 @@
  * Métodos estáticos para operaciones de BD
  * y método de instancia para serializar sin la contraseña.
  */
+const { randomUUID } = require('node:crypto');
 const db = require('../../config/firebase');
 
 class User {
@@ -14,6 +15,7 @@ class User {
     this.role = data.role || 'admin';
     this.activo = data.activo !== false; // por defecto true
     this.mustChangePassword = data.mustChangePassword || false;
+    this.sessionVersion = data.sessionVersion ?? null;
     this.permises = data.permises || []; // array de permisos
     this.createdAt = data.createdAt || new Date().toISOString();
   }
@@ -64,6 +66,19 @@ class User {
   static async update(id, data) {
     Object.keys(data).forEach(key => data[key] === undefined && delete data[key]);
     await db.collection('usuarios').doc(id).update(data);
+  }
+
+  static async changeOwnPassword(user, password) {
+    const ref = db.collection('usuarios').doc(user.id);
+    const cambios = { password, mustChangePassword: false, sessionVersion: randomUUID() };
+    return db.runTransaction(async transaction => {
+      const doc = await transaction.get(ref);
+      if (!doc.exists) return null;
+      const actual = new User(doc.id, doc.data());
+      if (!actual.activo || actual.sessionVersion !== user.sessionVersion) return null;
+      transaction.update(ref, cambios);
+      return new User(doc.id, { ...doc.data(), ...cambios });
+    });
   }
 
   // --- MÉTODOS DE INSTANCIA (Formato) ---

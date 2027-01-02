@@ -1,5 +1,7 @@
 import axios from 'axios';
 
+export const SESSION_REVALIDATE_EVENT = 'cecamed:revalidate-session';
+
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3000/api',
   withCredentials: true,
@@ -9,8 +11,11 @@ const api = axios.create({
 api.interceptors.response.use(
   response => response,
   error => {
-    if (error.response?.data?.code === 'SESSION_REQUIRED' && !error.config?.skipSessionRedirect) {
+    const code = error.response?.data?.code;
+    if (code === 'SESSION_REQUIRED' && !error.config?.skipSessionRedirect) {
       window.location.replace('/');
+    } else if (code === 'PASSWORD_CHANGE_REQUIRED' || code === 'PERMISSION_REQUIRED') {
+      window.dispatchEvent(new Event(SESSION_REVALIDATE_EVENT));
     }
     return Promise.reject(error);
   }

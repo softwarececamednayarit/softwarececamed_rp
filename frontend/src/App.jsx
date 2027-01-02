@@ -83,6 +83,7 @@ const AppContent = () => {
 
   // --- LOGIN ---
   if (!user) return <Login />;
+  if (user.mustChangePassword) return <Perfil obligatorio />;
 
   const handleNavigate = (sectionId) => {
     navigate(sections.find(section => section.id === sectionId).path);

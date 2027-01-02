@@ -1,6 +1,7 @@
 // Controlador `authController` — autenticación y gestión de usuarios.
 // Comentarios breves en español; mantiene la lógica existente.
 const bcrypt = require('bcryptjs');
+const { randomUUID } = require('node:crypto');
 const { setSession, clearSession } = require('../services/sessionService');
 const { isDeveloper } = require('../middleware/authMiddleware');
 const User = require('../models/userModel');
@@ -77,7 +78,7 @@ exports.login = async (req, res) => {
     if (!isMatch) return res.status(401).json({ message: errorMsg });
 
     const sessionUser = user.toSafeJSON();
-    setSession(res, sessionUser);
+    setSession(res, user);
     LoggerService.log(
       { id: user.id, nombre: user.nombre, role: user.role },
       'LOGIN', 'SESION', `Inicio de sesión exitoso`
@@ -111,27 +112,35 @@ exports.changePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
 
-    if (!currentPassword || !newPassword) return res.status(400).json({ message: 'Faltan datos.' });
+    if (typeof currentPassword !== 'string' || !currentPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
+      return res.status(400).json({ message: 'Introduce tu contraseña actual y una nueva de al menos 6 caracteres.' });
+    }
 
-    const user = await User.findById(req.user.id);
-    if (!user) return res.status(404).json({ message: 'Usuario no encontrado' });
+    const user = res.locals.sessionAccount;
 
     const isMatch = await bcrypt.compare(currentPassword, user.password);
     if (!isMatch) return res.status(401).json({ message: 'La contraseña actual es incorrecta' });
+    if (await bcrypt.compare(newPassword, user.password)) {
+      return res.status(400).json({ message: 'La nueva contraseña debe ser distinta de la actual.' });
+    }
 
     const salt = await bcrypt.genSalt(10);
     const newHashedPassword = await bcrypt.hash(newPassword, salt);
 
-    // Usar Modelo para actualizar
-    await User.update(user.id, { 
-        password: newHashedPassword, 
-        mustChangePassword: false 
-    });
+    const updatedUser = await User.changeOwnPassword(user, newHashedPassword);
+    if (!updatedUser) {
+      clearSession(res);
+      return res.status(401).json({ code: 'SESSION_REQUIRED', message: 'La cuenta cambió. Inicia sesión de nuevo.' });
+    }
+    setSession(res, updatedUser);
 
     const logUser = req.user || { id: user.id, nombre: user.nombre, role: user.role };
     LoggerService.log(logUser, 'ACTUALIZAR', 'SEGURIDAD', 'Cambió su propia contraseña');
 
-    res.json({ message: 'Contraseña actualizada correctamente' });
+    res.set('Cache-Control', 'no-store').json({
+      message: 'Contraseña actualizada correctamente',
+      user: updatedUser.toSafeJSON()
+    });
 
   } catch (error) {
     console.error("Error password:", error);
@@ -158,7 +167,8 @@ exports.toggleUserStatus = async (req, res) => {
 
     if (req.user && req.user.id === id) return res.status(400).json({ message: "No puedes desactivarte a ti mismo." });
 
-    await User.update(id, { activo });
+    if (typeof activo !== 'boolean') return res.status(400).json({ message: 'Estatus no válido.' });
+    await User.update(id, activo ? { activo } : { activo, sessionVersion: randomUUID() });
 
     LoggerService.log(
       req.user, 'ACTUALIZAR', 'USUARIOS', 
@@ -185,7 +195,8 @@ exports.adminResetPassword = async (req, res) => {
 
     await User.update(id, { 
         password: hash, 
-        mustChangePassword: requireChange || false 
+        mustChangePassword: requireChange === true,
+        sessionVersion: randomUUID()
     });
 
     LoggerService.log(req.user, 'ACTUALIZAR', 'SEGURIDAD', `Admin reseteó contraseña usuario ${id}`, { usuario_afectado: id });
