@@ -4,6 +4,7 @@ import {
   Briefcase, Eye, MessageSquare, Building2, Filter, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { AtendidosService } from '../services/atendidosService';
+import { nombreRepresentante } from '../utils/formatters';
 import toast from 'react-hot-toast';
 
 // =============================================================================
@@ -217,7 +218,6 @@ export const GestionTable = ({ onViewDetails }) => {
     setEditForm({
       domicilio: row.domicilio || '', 
       ocupacion: row.cargo_ocupacion || row.ocupacion || '', 
-      representante: row.representante || '',
       prestador_nombre: row.prestador_nombre || '',
       observaciones_servicio: row.observaciones_servicio || '',
       diagnostico: row.diagnostico || '', 
@@ -668,14 +668,9 @@ export const GestionTable = ({ onViewDetails }) => {
                               </label>
                             </div>
                             
-                            {/* FIX 1: Evitar que el input truene si el estado guarda un objeto */}
-                            <input 
-                              name="representante" 
-                              value={typeof editForm.representante === 'object' ? (editForm.representante?.nombre_completo || '') : (editForm.representante || '')} 
-                              onChange={handleChange} 
-                              className="w-full p-1.5 border border-indigo-200 rounded text-xs" 
-                              placeholder="Representante" 
-                            />
+                            <p className="text-[10px] text-slate-500">
+                              Representante: {nombreRepresentante(row.representante) || '—'}. Se edita desde el detalle.
+                            </p>
                           </td>
                       ) : (
                           <td className="p-4 align-top">
@@ -684,10 +679,9 @@ export const GestionTable = ({ onViewDetails }) => {
                                 {row.via_telefonica && <span className="bg-blue-100 text-blue-700 px-1.5 rounded text-[9px] font-bold">Tel</span>}
                             </div>
                             
-                            {/* FIX 2: EL CAUSANTE DEL ERROR #31. Extraemos el string "nombre_completo" */}
-                            {row.representante && (
+                            {nombreRepresentante(row.representante) && (
                                 <div className="text-[10px] text-slate-500">
-                                  Rep: {typeof row.representante === 'object' ? row.representante.nombre_completo : row.representante}
+                                  Rep: {nombreRepresentante(row.representante)}
                                 </div>
                             )}
                           </td>

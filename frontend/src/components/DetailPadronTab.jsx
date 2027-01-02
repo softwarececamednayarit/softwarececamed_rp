@@ -1,6 +1,7 @@
 import React from 'react';
 import { FileText, Pencil, Stethoscope, AlertCircle, AlertTriangle, Tag, Building2, Briefcase, Map as MapIcon, PhoneCall, UserCheck, MessageSquare, User, MapPin, Activity } from 'lucide-react';
 import { RenderField } from './RenderField';
+import { nombreRepresentante } from '../utils/formatters';
 import { ESPECIALIDADES_LISTA, MOTIVOS_CATALOGO } from '../utils/catalogs';
 
 // DetailPadronTab
@@ -57,7 +58,7 @@ export const DetailPadronTab = ({
                 <RenderField label="No. Asignado" value={displayData.no_asignado} icon={FileText} />
                 <RenderField label="Foráneo" value={displayData.foraneo} isBool={true} icon={MapIcon} />
                 <RenderField label="Vía Telefónica" value={displayData.via_telefonica} isBool={true} icon={PhoneCall} />
-                <div className="md:col-span-2"><RenderField label="Representante" value={displayData.representante} icon={UserCheck} /></div>
+                <div className="md:col-span-2"><RenderField label="Representante" value={nombreRepresentante(displayData.representante)} icon={UserCheck} /></div>
                 <div className="md:col-span-4"><RenderField label="Observaciones Servicio" value={displayData.observaciones_servicio} icon={MessageSquare} /></div>
 
                 <div className="md:col-span-2 lg:col-span-4 pb-2 border-b border-slate-100 mb-2 mt-4">
@@ -183,8 +184,8 @@ export const DetailPadronTab = ({
                     </label>
                 </div>
                 <div className="space-y-1">
-                     <label className="text-xs font-bold text-slate-700 ml-1">Representante</label>
-                     <input type="text" name="representante" value={padronForm.representante} onChange={handleInputChange} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all" />
+                     <RenderField label="Representante" value={nombreRepresentante(displayData.representante)} icon={UserCheck} />
+                     <p className="text-xs text-slate-500">Se edita en la pestaña Representante.</p>
                 </div>
                 <div className="md:col-span-2 space-y-1">
                      <label className="text-xs font-bold text-slate-700 ml-1">Observaciones del Servicio</label>

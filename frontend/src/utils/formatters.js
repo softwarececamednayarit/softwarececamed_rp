@@ -46,6 +46,11 @@ export const getStatusColor = (tipo) => {
   if (t.includes('orientacion')) return 'bg-amber-100 text-amber-700 border-amber-200';
   return 'bg-slate-100 text-slate-700 border-slate-200';
 };
+export const nombreRepresentante = (representante) => {
+  const nombre = typeof representante === 'string' ? representante : representante?.nombre_completo;
+  return typeof nombre === 'string' ? nombre : '';
+};
+
 export const currentReceptionYear = () => new Intl.DateTimeFormat('en', {
   year: 'numeric',
   timeZone: 'America/Mazatlan',

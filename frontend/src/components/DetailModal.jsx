@@ -40,13 +40,11 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
   const [statusSiremed, setStatusSiremed] = useState('PENDIENTE');
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
-  const [representanteData, setRepresentanteData] = useState(null);
-
   const [padronForm, setPadronForm] = useState({
     tipo_beneficiario: '', criterio_seleccion: '', tipo_apoyo: '', monto_apoyo: '',
     parentesco: '', estado_civil: '', cargo_ocupacion: '', actividad_apoyo: '',
     municipio: '', localidad: '', domicilio: '', diagnostico: '',
-    foraneo: false, representante: '', via_telefonica: false, especialidad: '',
+    foraneo: false, via_telefonica: false, especialidad: '',
     motivo_inconformidad: '', submotivo: '', tipo_asunto: '', observaciones_servicio: '',
     servicio: '', no_asignado: '', prestador_nombre: '', expediente_dga: '',
     fecha_oficio: '', numero_oficio: '', autoridad_solicitante: '', nombre_solicitante: '',
@@ -72,11 +70,6 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
           setFullData(data);
           setStatusSiremed(data.estatus_siremed || 'PENDIENTE');
           
-          // Guardar datos del representante si existen en la respuesta
-          if (data.representante) {
-            setRepresentanteData(data.representante);
-          }
-
           const espViene = data.especialidad || '';
           if (espViene && !ESPECIALIDADES_LISTA.includes(espViene)) setIsOtherSpecialty(true);
 
@@ -99,7 +92,6 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
             domicilio: data.domicilio || '',
             diagnostico: data.diagnostico || '',
             foraneo: data.foraneo === true || data.foraneo === "true",
-            representante: data.representante || '',
             via_telefonica: data.via_telefonica === true || data.via_telefonica === "true",
             especialidad: data.especialidad || '',
             motivo_inconformidad: data.motivo_inconformidad || '',
@@ -376,10 +368,10 @@ export const DetailModal = ({ item, onClose, initialTab = 'general' }) => {
           {activeTab === 'representante' && (
              <DetailRepresentanteTab 
                 expedienteId={item.id} 
-                initialData={representanteData}
+                initialData={displayData.representante}
                 onSaveSuccess={(newData) => {
                   changed.current = true;
-                  setRepresentanteData(newData);
+                  setFullData(previous => ({ ...previous, representante: newData }));
                 }}
              />
           )}

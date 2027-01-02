@@ -294,7 +294,9 @@ exports.generarReporteClasico = async (listaDatos) => {
         formatoTitulo(dato.sexo || ''),                                      
         formatoTitulo(dato.ocupacion || dato.cargo_ocupacion || ''), 
         (dato.curp || '').toUpperCase(),                                     
-        formatoTitulo(dato.representante || ''),                     
+        formatoTitulo(typeof dato.representante === 'string'
+          ? dato.representante
+          : dato.representante?.nombre_completo),
         dato.via_telefonica ? 'Si' : 'No',                                   
         prestador,                                                           
         formatoOracion(dato.diagnostico || ''), 

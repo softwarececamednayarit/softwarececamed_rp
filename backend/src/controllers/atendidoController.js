@@ -62,7 +62,9 @@ const getExpedienteCompleto = async (req, res) => {
 // Actualizar/guardar detalles del expediente (merge)
 const updateExpedienteDetalle = async (req, res) => {
   const { id } = req.params;
-  const data = req.body;
+  const data = { ...req.body };
+  // Padrón puede recibir formularios antiguos. La representación se guarda en su propia ruta.
+  delete data.representante;
 
   try {
     // Validar existencia

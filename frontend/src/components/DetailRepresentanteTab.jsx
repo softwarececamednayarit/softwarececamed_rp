@@ -1,39 +1,28 @@
 import React, { useState, useEffect } from 'react';
 import { UserPlus, Save, Loader2, Ban, Edit3 } from 'lucide-react';
 import { AtendidosService } from '../services/atendidosService';
+import { nombreRepresentante } from '../utils/formatters';
 import toast from 'react-hot-toast';
+
+const getFormData = (representante) => ({
+  nombre_completo: nombreRepresentante(representante),
+  domicilio: representante?.domicilio || '',
+  entidad: representante?.entidad || '',
+  municipio: representante?.municipio || '',
+  telefono: representante?.telefono || '',
+  causa_representacion: representante?.causa_representacion || '',
+  acreditacion: representante?.acreditacion || '',
+  parentezco: representante?.parentezco || ''
+});
 
 export const DetailRepresentanteTab = ({ expedienteId, initialData, onSaveSuccess }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [hasRepresentante, setHasRepresentante] = useState(!!initialData);
-  
-  const [formData, setFormData] = useState({
-    nombre_completo: '',
-    domicilio: '',
-    entidad: '',
-    municipio: '',
-    telefono: '',
-    causa_representacion: '',
-    acreditacion: '',
-    parentezco: ''
-  });
+  const hasRepresentante = Boolean(initialData);
+  const [formData, setFormData] = useState(() => getFormData(initialData));
 
-  // Inicializar datos si ya existen
   useEffect(() => {
-    if (initialData) {
-      setFormData({
-        nombre_completo: initialData.nombre_completo || '',
-        domicilio: initialData.domicilio || '',
-        entidad: initialData.entidad || '',
-        municipio: initialData.municipio || '',
-        telefono: initialData.telefono || '',
-        causa_representacion: initialData.causa_representacion || '',
-        acreditacion: initialData.acreditacion || '',
-        parentezco: initialData.parentezco || ''
-      });
-      setHasRepresentante(true);
-    }
+    setFormData(getFormData(initialData));
   }, [initialData]);
 
   const handleChange = (e) => {
@@ -45,16 +34,14 @@ export const DetailRepresentanteTab = ({ expedienteId, initialData, onSaveSucces
     try {
       setSaving(true);
       
-      let response;
       if (hasRepresentante) {
-        response = await AtendidosService.updateRepresentante(expedienteId, formData);
+        await AtendidosService.updateRepresentante(expedienteId, formData);
       } else {
-        response = await AtendidosService.addRepresentante(expedienteId, formData);
+        await AtendidosService.addRepresentante(expedienteId, formData);
       }
 
       toast.success(hasRepresentante ? 'Representante actualizado' : 'Representante registrado exitosamente');
       
-      setHasRepresentante(true);
       setIsEditing(false);
       
       if (onSaveSuccess) {
@@ -98,7 +85,7 @@ export const DetailRepresentanteTab = ({ expedienteId, initialData, onSaveSucces
                  onClick={() => {
                    setIsEditing(false);
                    // Reset al estado inicial si se cancela
-                   if (initialData) setFormData(initialData); 
+                   setFormData(getFormData(initialData));
                  }}
                  className="px-4 py-2 text-slate-500 hover:bg-slate-100 rounded-xl font-bold text-sm transition-all"
                >
